@@ -89,7 +89,7 @@ test('เส้นทางเต็ม: ฟรี 2 ชุด → สแกน 
   await signOut(page);
   await loginAs(page, 'demo@itembank.local', false);
   await page.getByRole('link', { name: 'ผู้ดูแล O-NET' }).click();
-  await expect(page.getByTestId('onet-admin-stats')).toContainText('ครูที่สมัคร (onet)');
+  await expect(page.getByTestId('onet-admin-stats')).toContainText('ครูที่สมัคร');
   await page.getByLabel('ค้นหาครู').fill('onet@');
   await page.getByRole('button', { name: 'ค้นหา' }).click();
   const row = page.getByTestId('onet-admin-users').locator('tr[data-email="onet@itembank.local"]');
@@ -110,4 +110,38 @@ test('เส้นทางเต็ม: ฟรี 2 ชุด → สแกน 
   await page.getByRole('button', { name: 'อัปโหลดภาพ/PDF' }).click();
   await page.getByTestId('onet-upload-input').setInputFiles(onetPhotoFile(3, marksFor(3, [0, 7], onetDemoKey(3))));
   await expect(page.getByTestId('onet-last')).toContainText('เลขที่ 7 · ชุดที่ 3 · 100 คะแนน', { timeout: 20_000 });
+});
+
+test('แจกฟรี: ป้ายฉบับทดลอง · เครดิต · ครูแจ้งข้อผิด → ผู้ดูแลเห็นและทำเครื่องหมายแก้แล้ว', async ({ page }) => {
+  test.setTimeout(90_000);
+  await loginAs(page, 'demo@itembank.local');
+  await page.evaluate(() => { location.hash = '/onet'; });
+  await expect(page.getByTestId('set-S04').getByTestId('trial-tag')).toBeVisible();
+  await expect(page.getByTestId('set-S01').getByTestId('trial-tag')).toHaveCount(0);
+  await expect(page.getByTestId('trial-note')).toBeVisible();
+  await expect(page.getByTestId('onet-credit')).toContainText('Created by Teacher Worawut Laowang');
+
+  await page.getByTestId('set-S04').click();
+  await expect(page.getByTestId('set-trial-note')).toBeVisible();
+  await expect(page.getByTestId('onet-credit')).toBeVisible();
+  await page.getByTestId('report-2').click();
+  const box = page.getByLabel('รายละเอียดข้อผิด ข้อ 2');
+  await expect(page.getByRole('button', { name: 'ส่ง', exact: true })).toBeDisabled();
+  await box.fill('เฉลยข้อ 2 น่าจะเป็นตัวเลือก 3');
+  await page.getByRole('button', { name: 'ส่ง', exact: true }).click();
+  await expect(page.getByTestId('report-sent-2')).toContainText('ส่งแล้ว');
+  await page.getByTestId('report-set').click();
+  await page.getByLabel('รายละเอียดข้อผิด', { exact: true }).fill('ไฟล์ข้อสอบหน้า 3 ไม่ชัด');
+  await page.getByRole('button', { name: 'ส่ง', exact: true }).click();
+  await expect(page.getByTestId('report-sent-set')).toBeVisible();
+
+  await page.getByRole('link', { name: 'ผู้ดูแล O-NET' }).click();
+  await expect(page.getByTestId('onet-admin-stats')).toContainText('แจ้งข้อผิดค้าง2');
+  const fb = page.getByTestId('onet-admin-feedback');
+  await expect(fb).toContainText('ชุดที่ 4 ข้อ 2');
+  await expect(fb).toContainText('เฉลยข้อ 2 น่าจะเป็นตัวเลือก 3');
+  await expect(fb).toContainText('(ทั้งชุด)');
+  await fb.locator('tr', { hasText: 'ข้อ 2' }).getByRole('button', { name: 'แก้แล้ว' }).click();
+  await expect(page.getByTestId('onet-admin-stats')).toContainText('แจ้งข้อผิดค้าง1');
+  await expect(fb.locator('tr.fb-done')).toHaveCount(1);
 });

@@ -1,7 +1,7 @@
 // ห้อง O-NET ในโหมดสาธิต (หน่วยความจำ) — เลียนแบบ RPC onet_* ของ migration 0015
 // ชุดสาธิตใช้ "เฉลยปลอม" (ONET_DEMO_KEY) ไม่ใช่เฉลยชุดติวจริง — repo เป็นสาธารณะ ห้ามใส่เฉลยจริงที่นี่
 import {
-  type OnetAdminStats, type OnetAdminUser, type OnetApi, type OnetCatalog, type OnetFileKind, type OnetReportData,
+  type OnetAdminStats, type OnetAdminUser, type OnetFeedback, type OnetApi, type OnetCatalog, type OnetFileKind, type OnetReportData,
   type OnetResult, type OnetRoom, type OnetSetDetail, type OnetSubmitInput, type OnetSubmitResult,
 } from '../modules/onet/types';
 
@@ -23,7 +23,7 @@ const TOPIC = ['เศษส่วน', 'ทศนิยม', 'ร้อยล�
 function demoSet(setNo: number) {
   const key = onetDemoKey(setNo);
   return {
-    code: `S0${setNo}`, setNo, title: `ชุดสาธิต O-NET คณิต ป.6 ชุดที่ ${setNo}`, bubbleCode: `${setNo}00`, isFree: setNo <= 2,
+    code: `S0${setNo}`, setNo, title: `ชุดสาธิต O-NET คณิต ป.6 ชุดที่ ${setNo}`, bubbleCode: `${setNo}00`, isFree: setNo <= 2, isTrial: setNo >= 4,
     items: key.map((answer, i) => ({
       itemNo: i + 1, kind: (i < 11 ? 'mcq4' : 'numeric3') as 'mcq4' | 'numeric3', answer, points: i < 11 ? 6.5 : 7.125,
       indicatorCode: IND[(i + setNo) % IND.length], topic: TOPIC[(i * 2 + setNo) % TOPIC.length], sourceIndicator: null,
@@ -47,6 +47,7 @@ export class MemoryOnet implements OnetApi {
   private entitlements = new Map<string, { grantedAt: string; note: string | null }>();
   private stats = new Map<string, { n: number; nCorrect: number; counts: Record<string, number> }>();
   private seq = 0;
+  private feedback: Array<OnetFeedback & { userId: string }> = [];
   /** วันหมดอายุห้องใหม่ (ปรับได้ในชุดทดสอบ) */
   expireDate = '2027-03-31';
   priceText = 'ปลดล็อกชุดที่ 3–6';
@@ -83,7 +84,7 @@ export class MemoryOnet implements OnetApi {
     return {
       role: u.role, entitled: this.entitled(), priceText: this.priceText, paymentText: this.paymentText,
       sets: this.sets.map((s) => ({ code: s.code, setNo: s.setNo, title: s.title, bubbleCode: s.bubbleCode, subjectId: 'MATH', gradeId: 'P6',
-        isFree: s.isFree, usable: this.canUse(s.code), itemCount: s.items.length })),
+        isFree: s.isFree, isTrial: s.isTrial, usable: this.canUse(s.code), itemCount: s.items.length })),
     };
   }
 
@@ -92,7 +93,7 @@ export class MemoryOnet implements OnetApi {
     const s = this.set(code);
     const use = this.canUse(code);
     return {
-      code: s.code, setNo: s.setNo, title: s.title, bubbleCode: s.bubbleCode, isFree: s.isFree, usable: use,
+      code: s.code, setNo: s.setNo, title: s.title, bubbleCode: s.bubbleCode, isFree: s.isFree, isTrial: s.isTrial, usable: use,
       items: s.items.map(({ answer: _a, ...i }) => ({ ...i, solution: use ? i.solution : null, traps: use ? i.traps : null })),
     };
   }
@@ -218,13 +219,34 @@ export class MemoryOnet implements OnetApi {
   async adminStats(): Promise<OnetAdminStats> {
     this.requireAdmin();
     return {
-      users: this.users.filter((u) => u.role === 'onet').length, entitled: this.entitlements.size,
+      users: this.users.filter((u) => u.role === 'onet').length,
+      activeUsers: new Set(this.rooms.map((r) => r.ownerId)).size, entitled: this.entitlements.size, rooms: this.rooms.length,
       openRooms: this.rooms.filter((r) => r.status === 'open').length, sheets: this.results.length,
+      sheetsTotal: this.results.length + [...this.stats.entries()].filter(([k]) => k.endsWith(':1')).reduce((a, [, v]) => a + v.n, 0),
+      feedbackNew: this.feedback.filter((f) => f.status === 'new').length,
       items: [...this.stats.entries()].map(([k, s]) => {
         const [setCode, n] = k.split(':');
         return { setCode, itemNo: Number(n), n: s.n, nCorrect: s.nCorrect, p: s.n ? Math.round((s.nCorrect / s.n) * 1000) / 1000 : null, answerCounts: { ...s.counts } };
       }).sort((a, b) => a.setCode.localeCompare(b.setCode) || a.itemNo - b.itemNo),
     };
+  }
+
+  async feedbackSubmit(setCode: string, itemNo: number | null, message: string) {
+    const u = this.me();
+    const s = this.set(setCode);
+    if (!message || message.trim().length < 3) throw new Error('กรุณาพิมพ์รายละเอียดอย่างน้อย 3 ตัวอักษร');
+    this.feedback.unshift({ id: ++this.seq, userId: u.id, setCode, setNo: s.setNo, itemNo, message: message.trim().slice(0, 1000),
+      status: 'new', createdAt: new Date().toISOString(), email: u.email, displayName: u.displayName });
+  }
+  async adminFeedback(): Promise<OnetFeedback[]> {
+    this.requireAdmin();
+    return this.feedback.map(({ userId: _u, ...f }) => ({ ...f }))
+      .sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || b.createdAt.localeCompare(a.createdAt));
+  }
+  async adminFeedbackDone(id: number, done: boolean) {
+    this.requireAdmin();
+    const f = this.feedback.find((x) => x.id === id);
+    if (f) f.status = done ? 'done' : 'new';
   }
 }
 

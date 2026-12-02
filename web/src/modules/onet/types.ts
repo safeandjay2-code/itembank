@@ -10,6 +10,8 @@ export interface OnetSetSummary {
   subjectId: string;
   gradeId: string;
   isFree: boolean;
+  /** ฉบับทดลอง — ยังอยู่ระหว่างตรวจทาน (ครูผู้ใช้ช่วยแจ้งข้อผิดได้) */
+  isTrial: boolean;
   /** ผู้ใช้ปัจจุบันใช้ชุดนี้ได้ (ฟรี / ปลดล็อกแล้ว / ผู้ดูแล) */
   usable: boolean;
   itemCount: number;
@@ -42,6 +44,7 @@ export interface OnetSetDetail {
   title: string;
   bubbleCode: string;
   isFree: boolean;
+  isTrial: boolean;
   usable: boolean;
   items: OnetItemInfo[];
 }
@@ -111,11 +114,29 @@ export interface OnetAdminUser {
   sheets: number;
 }
 
+export interface OnetFeedback {
+  id: number;
+  setCode: string;
+  setNo: number;
+  itemNo: number | null;
+  message: string;
+  status: 'new' | 'done';
+  createdAt: string;
+  email: string | null;
+  displayName: string | null;
+}
+
 export interface OnetAdminStats {
   users: number;
+  /** ครูที่สร้างห้องอย่างน้อย 1 ห้อง (ใช้งานจริง) */
+  activeUsers: number;
   entitled: number;
+  rooms: number;
   openRooms: number;
   sheets: number;
+  /** กระดาษที่ตรวจทั้งหมด รวมห้องที่ปิดแล้ว */
+  sheetsTotal: number;
+  feedbackNew: number;
   items: Array<{ setCode: string; itemNo: number; n: number; nCorrect: number; p: number | null; answerCounts: Record<string, number> }>;
 }
 
@@ -140,4 +161,9 @@ export interface OnetApi {
   adminGrant(userId: string, note: string | null): Promise<void>;
   adminRevoke(userId: string): Promise<void>;
   adminStats(): Promise<OnetAdminStats>;
+
+  /** แจ้งข้อผิด (itemNo = null คือแจ้งทั้งชุด) */
+  feedbackSubmit(setCode: string, itemNo: number | null, message: string): Promise<void>;
+  adminFeedback(): Promise<OnetFeedback[]>;
+  adminFeedbackDone(id: number, done: boolean): Promise<void>;
 }

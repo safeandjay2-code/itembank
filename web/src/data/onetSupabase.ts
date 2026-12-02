@@ -1,13 +1,13 @@
 // ห้อง O-NET บน Supabase — เรียก RPC onet_* (migration 0015) + Storage bucket 'onet' (ส่วนตัว ตรวจสิทธิ์ด้วย policy)
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  ONET_FILES, type OnetAdminStats, type OnetAdminUser, type OnetApi, type OnetCatalog, type OnetFileKind, type OnetReportData,
+  ONET_FILES, type OnetAdminStats, type OnetAdminUser, type OnetFeedback, type OnetApi, type OnetCatalog, type OnetFileKind, type OnetReportData,
   type OnetResult, type OnetRoom, type OnetSetDetail, type OnetSubmitInput, type OnetSubmitResult,
 } from '../modules/onet/types';
 
 export function toSetDetail(s: any): OnetSetDetail {
   return {
-    code: s.code, setNo: s.set_no, title: s.title, bubbleCode: s.bubble_code, isFree: !!s.is_free, usable: !!s.usable,
+    code: s.code, setNo: s.set_no, title: s.title, bubbleCode: s.bubble_code, isFree: !!s.is_free, isTrial: !!s.is_trial, usable: !!s.usable,
     items: (s.items ?? []).map((i: any) => ({
       itemNo: i.item_no, kind: i.kind, points: +i.points, indicatorCode: i.indicator_code, topic: i.topic,
       sourceIndicator: i.source_indicator ?? null, focus: i.focus ?? null, solution: i.solution ?? null, traps: i.traps ?? null,
@@ -37,7 +37,7 @@ export class SupabaseOnet implements OnetApi {
       role: d.role, entitled: !!d.entitled, priceText: d.price_text ?? '', paymentText: d.payment_text ?? '',
       sets: (d.sets ?? []).map((s: any) => ({
         code: s.code, setNo: s.set_no, title: s.title, bubbleCode: s.bubble_code, subjectId: s.subject_id, gradeId: s.grade_id,
-        isFree: !!s.is_free, usable: !!s.usable, itemCount: s.item_count,
+        isFree: !!s.is_free, isTrial: !!s.is_trial, usable: !!s.usable, itemCount: s.item_count,
       })),
     };
   }
@@ -102,9 +102,20 @@ export class SupabaseOnet implements OnetApi {
   async adminStats(): Promise<OnetAdminStats> {
     const d = await this.rpc('onet_admin_stats');
     return {
-      users: d.users, entitled: d.entitled, openRooms: d.open_rooms, sheets: d.sheets,
+      users: d.users, activeUsers: d.active_users ?? 0, entitled: d.entitled, rooms: d.rooms ?? 0, openRooms: d.open_rooms,
+      sheets: d.sheets, sheetsTotal: d.sheets_total ?? d.sheets, feedbackNew: d.feedback_new ?? 0,
       items: (d.items ?? []).map((s: any) => ({ setCode: s.set_code, itemNo: s.item_no, n: s.n, nCorrect: s.n_correct,
         p: s.p === null ? null : +s.p, answerCounts: s.answer_counts ?? {} })),
     };
   }
+
+  async feedbackSubmit(setCode: string, itemNo: number | null, message: string) {
+    await this.rpc('onet_feedback_submit', { p_set: setCode, p_item: itemNo, p_message: message });
+  }
+  async adminFeedback(): Promise<OnetFeedback[]> {
+    const rows = (await this.rpc<any[]>('onet_admin_feedback')) ?? [];
+    return rows.map((f) => ({ id: f.id, setCode: f.set_code, setNo: f.set_no, itemNo: f.item_no ?? null, message: f.message,
+      status: f.status, createdAt: f.created_at, email: f.email ?? null, displayName: f.display_name ?? null }));
+  }
+  async adminFeedbackDone(id: number, done: boolean) { await this.rpc('onet_admin_feedback_done', { p_id: id, p_done: done }); }
 }

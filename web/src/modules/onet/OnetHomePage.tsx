@@ -14,10 +14,16 @@ export function useOnetCatalog() {
   return { cat, error };
 }
 
-export function SetTag({ isFree, usable }: { isFree: boolean; usable: boolean }) {
-  if (isFree) return <span className="tag free"><Icon name="gift" size={14} />ฟรี</span>;
-  if (usable) return <span className="tag open"><Icon name="unlock" size={14} />ปลดล็อกแล้ว</span>;
-  return <span className="tag locked"><Icon name="lock" size={14} />ล็อก</span>;
+export function SetTag({ isFree, usable, isTrial }: { isFree: boolean; usable: boolean; isTrial?: boolean }) {
+  const main = isFree ? <span className="tag free"><Icon name="gift" size={14} />ฟรี</span>
+    : usable ? <span className="tag open"><Icon name="unlock" size={14} />ปลดล็อกแล้ว</span>
+    : <span className="tag locked"><Icon name="lock" size={14} />ล็อก</span>;
+  return <span className="tags">{main}{isTrial && <span className="tag trial" data-testid="trial-tag" title="อยู่ระหว่างตรวจทาน — พบข้อผิดช่วยกดแจ้งได้"><Icon name="alert" size={14} />ฉบับทดลอง</span>}</span>;
+}
+
+/** เครดิตผู้จัดทำ (ทุกหน้าห้อง O-NET) */
+export function OnetCredit() {
+  return <p className="onet-credit" data-testid="onet-credit">ชุดติว O-NET คณิตศาสตร์ ป.6 · Created by Teacher Worawut Laowang · โรงเรียนบ้านปางไฮ สพป.เชียงใหม่ เขต 2 · ใช้ฟรีเพื่อครูคณิต ป.6 ทุกคน</p>;
 }
 
 /** แปลงลิงก์ https://… ในข้อความผู้ดูแลเป็นลิงก์กดได้ (เช่น ลิงก์แอดเพื่อน LINE) — ข้อความอื่นแสดงตามเดิม */
@@ -55,7 +61,7 @@ export function OnetHomePage({ profile, email, blockedPath }: { profile: Profile
         <div className="badge-big"><Icon name="target" size={30} /></div>
         <div>
           <h1>ห้อง O-NET คณิตศาสตร์ ป.6</h1>
-          <p className="sub">สวัสดีครับ{profile?.displayName ? ` ${profile.displayName}` : ''} · ชุดติวเสมือนจริง พิมพ์ → สแกนด้วยกล้องมือถือ → รู้ทันทีว่าเด็กแต่ละคนควรเน้นอะไร</p>
+          <p className="sub">สวัสดีครับ{profile?.displayName ? ` ${profile.displayName}` : ''} · ชุดติวเสมือนจริง <b>ใช้ฟรีทุกชุด</b> · พิมพ์ → สแกนด้วยกล้องมือถือ → รู้ทันทีว่าเด็กแต่ละคนควรเน้นอะไร</p>
         </div>
       </div>
       {error && <div className="error" role="alert">{error}</div>}
@@ -76,7 +82,7 @@ export function OnetHomePage({ profile, email, blockedPath }: { profile: Profile
         <div className="onet-grid" data-testid="onet-sets">
           {cat.sets.map((s) => (
             <a key={s.code} href={href(`/onet/sets/${s.code}`)} className={`card onet-set ${s.usable ? '' : 'locked'}`} data-testid={`set-${s.code}`} data-usable={s.usable}>
-              <SetTag isFree={s.isFree} usable={s.usable} />
+              <SetTag isFree={s.isFree} usable={s.usable} isTrial={s.isTrial} />
               <span className="no">ชุดที่ {s.setNo}</span>
               <span>{s.title}</span>
               <span className="sub" style={{ margin: 0 }}>{s.itemCount} ข้อ · รหัสชุด {s.bubbleCode}</span>
@@ -85,6 +91,11 @@ export function OnetHomePage({ profile, email, blockedPath }: { profile: Profile
         </div>
       )}
       {cat && locked.length > 0 && <LockPanel cat={cat} email={email} />}
+      {cat?.sets.some((s) => s.isTrial) && (
+        <div className="card trial-note" data-testid="trial-note" style={{ marginBottom: 12 }}>
+          <Icon name="alert" size={16} /> ชุดที่มีป้าย <b>ฉบับทดลอง</b> ยังอยู่ระหว่างตรวจทาน — ถ้าพบโจทย์/เฉลยผิด กดปุ่ม <b>แจ้งข้อผิด</b> ในหน้าชุดนั้นได้เลย ขอบคุณที่ช่วยกันตรวจครับ
+        </div>
+      )}
 
       <h2 style={{ marginTop: 22 }}>ห้องของฉัน</h2>
       <div className="card onet-room">
@@ -94,6 +105,7 @@ export function OnetHomePage({ profile, email, blockedPath }: { profile: Profile
         </div>
         <a className="btn" href={href('/onet/rooms')} data-testid="go-rooms">{open.length ? 'ไปที่ห้องของฉัน' : 'สร้างห้อง'}</a>
       </div>
+      <OnetCredit />
     </>
   );
 }

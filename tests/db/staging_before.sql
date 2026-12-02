@@ -13,6 +13,8 @@ grant usage, create on schema stg to authenticated;
 grant select on all tables in schema stg to authenticated;
 
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000e1', 'live-teacher@staging.local');
+-- ตั้งแต่ 0015 ผู้สมัครใหม่ได้บทบาท onet — ครูที่ใช้ระบบหลักอยู่จริงเป็น teacher
+update profiles set role = 'teacher' where id = '00000000-0000-0000-0000-0000000000e1';
 insert into items(id, item_code, owner_id, subject_id, indicator_id, item_type, cognitive_level, est_difficulty, current_difficulty, status, no_shuffle)
 select (p->>'id')::uuid, p->>'item_code', '00000000-0000-0000-0000-0000000000e1', 'MATH', p->>'indicator_id', 'mcq4', 1,
        (p->>'difficulty')::int, (p->>'difficulty')::int, 'reviewed', (p->>'no_shuffle')::boolean

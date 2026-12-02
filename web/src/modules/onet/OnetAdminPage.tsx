@@ -4,7 +4,7 @@ import { repo } from '../../data';
 import { href } from '../../ui/router';
 import { thDate } from '../analysis/expiry';
 import { Icon } from './Icon';
-import type { OnetAdminStats, OnetAdminUser } from './types';
+import type { OnetAdminStats, OnetAdminUser, OnetFeedback } from './types';
 import './onet.css';
 
 export function OnetAdminPage() {
@@ -13,14 +13,16 @@ export function OnetAdminPage() {
   const [stats, setStats] = useState<OnetAdminStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [fb, setFb] = useState<OnetFeedback[] | null>(null);
 
   const search = useCallback((query: string) => repo.onet.adminUsers(query).then(setUsers, (e) => setError((e as Error).message)), []);
   const loadStats = useCallback(() => repo.onet.adminStats().then(setStats, (e) => setError((e as Error).message)), []);
-  useEffect(() => { search(''); loadStats(); }, [search, loadStats]);
+  const loadFb = useCallback(() => repo.onet.adminFeedback().then(setFb, (e) => setError((e as Error).message)), []);
+  useEffect(() => { search(''); loadStats(); loadFb(); }, [search, loadStats, loadFb]);
 
   async function act(fn: () => Promise<void>) {
     setError(null);
-    try { await fn(); await Promise.all([search(q), loadStats()]); } catch (e) { setError((e as Error).message); }
+    try { await fn(); await Promise.all([search(q), loadStats(), loadFb()]); } catch (e) { setError((e as Error).message); }
   }
   function submit(e: FormEvent) { e.preventDefault(); search(q); }
 
@@ -31,15 +33,37 @@ export function OnetAdminPage() {
       {error && <div className="error box" role="alert">{error}</div>}
       {stats && (
         <div className="onet-stats" data-testid="onet-admin-stats">
-          <div className="card"><div className="stat-label">ครูที่สมัคร (onet)</div><div className="stat-value">{stats.users}</div></div>
-          <div className="card"><div className="stat-label">ปลดล็อกแล้ว</div><div className="stat-value">{stats.entitled}</div></div>
-          <div className="card"><div className="stat-label">ห้องที่เปิดอยู่</div><div className="stat-value">{stats.openRooms}</div></div>
-          <div className="card"><div className="stat-label">กระดาษที่สแกน (ห้องเปิด)</div><div className="stat-value">{stats.sheets}</div></div>
+          <div className="card"><div className="stat-label">ครูที่สมัคร</div><div className="stat-value">{stats.users}</div></div>
+          <div className="card"><div className="stat-label">ครูที่ใช้งานจริง (สร้างห้องแล้ว)</div><div className="stat-value">{stats.activeUsers}</div></div>
+          <div className="card"><div className="stat-label">ห้องทั้งหมด (เปิดอยู่)</div><div className="stat-value">{stats.rooms} <small>({stats.openRooms})</small></div></div>
+          <div className="card"><div className="stat-label">กระดาษที่ตรวจทั้งหมด</div><div className="stat-value">{stats.sheetsTotal}</div></div>
+          <div className="card"><div className="stat-label">แจ้งข้อผิดค้าง</div><div className="stat-value">{stats.feedbackNew}</div></div>
         </div>
       )}
 
-      <h2>ปลดล็อกชุดที่ 3–6</h2>
-      <p className="sub">ค้นด้วยอีเมล/ชื่อ/โรงเรียน → ใส่หมายเหตุ (เช่น "สลิป 20 พ.ย." หรือ "เครือข่ายแม่ริม ฟรี") → กดปลดล็อก</p>
+      <h2>แจ้งข้อผิดจากครูผู้ใช้</h2>
+      {fb && !fb.length && <p className="sub">ยังไม่มีการแจ้ง</p>}
+      {fb && fb.length > 0 && (
+        <div className="table-wrap">
+          <table className="onet-items" data-testid="onet-admin-feedback">
+            <thead><tr><th>ชุด/ข้อ</th><th>ข้อความ</th><th>ผู้แจ้ง</th><th>วันที่</th><th></th></tr></thead>
+            <tbody>{fb.map((f) => (
+              <tr key={f.id} className={f.status === 'done' ? 'fb-done' : ''}>
+                <td><a href={href(`/onet/sets/${f.setCode}`)}>ชุดที่ {f.setNo}</a>{f.itemNo !== null ? ` ข้อ ${f.itemNo}` : ' (ทั้งชุด)'}</td>
+                <td style={{ whiteSpace: 'pre-wrap' }}>{f.message}</td>
+                <td><span className="muted">{f.displayName ?? ''}{f.email ? ` · ${f.email}` : ''}</span></td>
+                <td>{thDate(f.createdAt)}</td>
+                <td>{f.status === 'new'
+                  ? <button className="btn ghost" onClick={() => act(() => repo.onet.adminFeedbackDone(f.id, true))}><Icon name="check" size={14} /> แก้แล้ว</button>
+                  : <button className="btn ghost" onClick={() => act(() => repo.onet.adminFeedbackDone(f.id, false))}>เปิดใหม่</button>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+
+      <h2 style={{ marginTop: 24 }}>ครูผู้ใช้</h2>
+      <p className="sub">ตอนนี้ทุกชุดฟรีแล้ว ไม่ต้องปลดล็อก · ค้นด้วยอีเมล/ชื่อ/โรงเรียนเพื่อดูการใช้งาน</p>
       <form onSubmit={submit} className="actions wrap" style={{ marginTop: 0, marginBottom: 12 }}>
         <input aria-label="ค้นหาครู" value={q} onChange={(e) => setQ(e.target.value)} placeholder="อีเมล ชื่อ หรือโรงเรียน"
           style={{ flex: 1, minWidth: 200, padding: '9px 12px', border: '1px solid var(--line)', borderRadius: 8 }} />
@@ -57,7 +81,7 @@ export function OnetAdminPage() {
                 <td className="num">{u.rooms}/{u.sheets}</td>
                 <td>{u.entitled
                   ? <span className="ok-text"><Icon name="unlock" size={15} /> ปลดล็อกแล้ว{u.note ? ` · ${u.note}` : ''}</span>
-                  : <span className="muted"><Icon name="lock" size={15} /> ฟรี 2 ชุด</span>}</td>
+                  : <span className="muted">ใช้ฟรี</span>}</td>
                 <td style={{ minWidth: 220 }}>
                   {u.entitled
                     ? <button className="btn ghost" onClick={() => { if (confirm(`ยกเลิกการปลดล็อกของ ${u.email}?`)) act(() => repo.onet.adminRevoke(u.id)); }}>ยกเลิก</button>

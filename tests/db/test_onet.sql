@@ -221,6 +221,28 @@ select pg_temp.ok((select n || '/' || n_correct from onet_item_stats where set_c
   and (select n || '/' || n_correct from onet_item_stats where set_code = 'S92' and item_no = 2) = '1/0', 'สถิติสะสมข้ามห้อง');
 select pg_temp.ok((select count(*) from onet_results) = 0, 'ไม่มีผลรายเลขที่ค้าง');
 
+-- ---------- ฎ) แจ้งข้อผิด + ฉบับทดลอง (0016) ----------
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1');
+select pg_temp.ok((public.onet_catalog()->'sets'->0) ? 'is_trial', 'รายการชุดมี is_trial');
+select pg_temp.ok((public.onet_set_detail('S91')) ? 'is_trial', 'รายละเอียดชุดมี is_trial');
+select public.onet_feedback_submit('S91', 2, 'เฉลยข้อ 2 น่าจะเป็น 3');
+select public.onet_feedback_submit('S92', null, 'ไฟล์หน้า 3 ไม่ชัด');
+select pg_temp.fails($q$select public.onet_feedback_submit('S91', 1, ' a ')$q$, 'อย่างน้อย 3', 'ข้อความสั้นเกินถูกปฏิเสธ');
+select pg_temp.fails($q$select public.onet_feedback_submit('S99', 1, 'ไม่มีชุดนี้')$q$, 'ไม่พบชุด', 'ชุดที่ไม่มีถูกปฏิเสธ');
+select pg_temp.fails($q$select public.onet_admin_feedback()$q$, 'เฉพาะผู้ดูแล', 'ครูทั่วไปดูรายการแจ้งไม่ได้');
+select pg_temp.ok((select count(*) from onet_feedback) = 0, 'อ่านตาราง onet_feedback ตรงไม่ได้ (RLS ไม่คืนแถว)');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.ok(jsonb_array_length(public.onet_admin_feedback()) = 2
+  and (public.onet_admin_feedback()->0->>'status') = 'new', 'ผู้ดูแลเห็นการแจ้ง 2 รายการ');
+select pg_temp.ok((public.onet_admin_stats()->>'feedback_new')::int = 2, 'สถิติแจ้งข้อผิดค้าง');
+select public.onet_admin_feedback_done((select (x->>'id')::bigint from jsonb_array_elements(public.onet_admin_feedback()) x where x->>'set_code' = 'S91'), true);
+select pg_temp.ok((public.onet_admin_stats()->>'feedback_new')::int = 1
+  and (public.onet_admin_feedback()->1->>'status') = 'done', 'ทำเครื่องหมายแก้แล้ว (ย้ายไปท้ายรายการ)');
+select pg_temp.ok(public.onet_admin_stats()->>'sheets_total' || '/' || (public.onet_admin_stats()->>'active_users') = '5/1',
+  'สถิติกระดาษทั้งหมด 5 แผ่น (ห้องปิดแล้ว S91 4 + S92 1) + ครูที่ยังมีห้อง 1 คน');
+reset role;
+
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 select pg_temp.ok((public.onet_admin_stats()->>'users')::int = 2 and (public.onet_admin_stats()->>'entitled')::int = 0

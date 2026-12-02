@@ -9,7 +9,8 @@
 .onet-set:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
 .onet-set .no { font-size: 2rem; font-weight: 700; line-height: 1; color: var(--accent); }
 .onet-set.locked .no { color: var(--muted); }
-.onet-set .tag { position: absolute; top: 12px; right: 12px; display: inline-flex; gap: 4px; align-items: center; font-size: .8rem; padding: 2px 10px; border-radius: 999px; }
+.onet-set .tags { position: absolute; top: 12px; right: 12px; display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.tag { display: inline-flex; gap: 4px; align-items: center; font-size: .8rem; padding: 2px 10px; border-radius: 999px; }
 .tag.free { background: var(--ok-bg); color: var(--accent); }
 .tag.open { background: var(--ok-bg); color: var(--accent); }
 .tag.locked { background: var(--none-bg); color: var(--muted); }
@@ -50,3 +51,12 @@
   .sheet-print { page: onetsheet; box-shadow: none; max-width: none; width: 210mm; }
   .sheet-print svg { width: 210mm; height: 297mm; }
 }
+
+.tag.trial { background: #fff4e0; color: #9a5b00; }
+.trial-note { border-left: 4px solid #e8a33d; background: #fff8ec; }
+.report-btn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: .8rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.report-btn:hover { color: var(--ink); border-color: var(--muted); }
+.report-box { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.report-box textarea { width: 100%; min-height: 64px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.onet-credit { margin: 28px 0 8px; text-align: center; font-size: .8rem; color: var(--muted); opacity: .8; }
+.fb-done { opacity: .55; }

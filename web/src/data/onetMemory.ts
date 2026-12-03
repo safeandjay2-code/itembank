@@ -231,11 +231,11 @@ export class MemoryOnet implements OnetApi {
     };
   }
 
-  async feedbackSubmit(setCode: string, itemNo: number | null, message: string) {
+  async feedbackSubmit(setCode: string | null, itemNo: number | null, message: string) {
     const u = this.me();
-    const s = this.set(setCode);
+    const s = setCode ? this.set(setCode) : null;
     if (!message || message.trim().length < 3) throw new Error('กรุณาพิมพ์รายละเอียดอย่างน้อย 3 ตัวอักษร');
-    this.feedback.unshift({ id: ++this.seq, userId: u.id, setCode, setNo: s.setNo, itemNo, message: message.trim().slice(0, 1000),
+    this.feedback.unshift({ id: ++this.seq, userId: u.id, setCode, setNo: s?.setNo ?? null, itemNo: s ? itemNo : null, message: message.trim().slice(0, 1000),
       status: 'new', createdAt: new Date().toISOString(), email: u.email, displayName: u.displayName });
   }
   async adminFeedback(): Promise<OnetFeedback[]> {

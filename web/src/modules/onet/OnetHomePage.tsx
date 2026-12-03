@@ -4,6 +4,7 @@ import { repo } from '../../data';
 import type { Profile } from '../../core/types';
 import { href } from '../../ui/router';
 import { Icon } from './Icon';
+import { ReportButton } from './ReportButton';
 import type { OnetCatalog, OnetRoom } from './types';
 import './onet.css';
 
@@ -104,6 +105,11 @@ export function OnetHomePage({ profile, email, blockedPath }: { profile: Profile
           <p className="sub">ห้อง = กลุ่มนักเรียนที่สแกนผลรวมกัน (เช่น "ป.6 ปี 2569") — เก็บผลทุกชุดของเลขที่เดียวกันไว้ด้วยกัน</p>
         </div>
         <a className="btn" href={href('/onet/rooms')} data-testid="go-rooms">{open.length ? 'ไปที่ห้องของฉัน' : 'สร้างห้อง'}</a>
+      </div>
+      <div className="card" data-testid="general-feedback" style={{ marginTop: 16 }}>
+        <b>ใช้แล้วเป็นอย่างไรบ้าง?</b>
+        <p className="hint" style={{ margin: '4px 0 8px' }}>ส่งความคิดเห็นหรือข้อเสนอแนะถึงผู้จัดทำได้ที่นี่ (ไม่ต้องระบุชื่อโรงเรียน)</p>
+        <ReportButton code={null} itemNo={null} />
       </div>
       <OnetCredit />
     </>

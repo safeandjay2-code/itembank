@@ -232,6 +232,11 @@ select pg_temp.fails($q$select public.onet_feedback_submit('S91', 1, ' a ')$q$, 
 select pg_temp.fails($q$select public.onet_feedback_submit('S99', 1, 'ไม่มีชุดนี้')$q$, 'ไม่พบชุด', 'ชุดที่ไม่มีถูกปฏิเสธ');
 select pg_temp.fails($q$select public.onet_admin_feedback()$q$, 'เฉพาะผู้ดูแล', 'ครูทั่วไปดูรายการแจ้งไม่ได้');
 select pg_temp.ok((select count(*) from onet_feedback) = 0, 'อ่านตาราง onet_feedback ตรงไม่ได้ (RLS ไม่คืนแถว)');
+select public.onet_feedback_submit(null, 5, 'ใช้ดีมาก อยากให้มีชุด ป.5 ด้วย');
+select pg_temp.ok((select count(*) from onet_feedback) = 0, 'ข้อเสนอแนะทั่วไป (set_code ว่าง) ส่งได้');
+reset role;
+delete from onet_feedback where set_code is null and message like 'ใช้ดีมาก%' returning 1;
+set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 select pg_temp.ok(jsonb_array_length(public.onet_admin_feedback()) = 2
   and (public.onet_admin_feedback()->0->>'status') = 'new', 'ผู้ดูแลเห็นการแจ้ง 2 รายการ');

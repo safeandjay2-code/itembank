@@ -109,12 +109,12 @@ export class SupabaseOnet implements OnetApi {
     };
   }
 
-  async feedbackSubmit(setCode: string, itemNo: number | null, message: string) {
+  async feedbackSubmit(setCode: string | null, itemNo: number | null, message: string) {
     await this.rpc('onet_feedback_submit', { p_set: setCode, p_item: itemNo, p_message: message });
   }
   async adminFeedback(): Promise<OnetFeedback[]> {
     const rows = (await this.rpc<any[]>('onet_admin_feedback')) ?? [];
-    return rows.map((f) => ({ id: f.id, setCode: f.set_code, setNo: f.set_no, itemNo: f.item_no ?? null, message: f.message,
+    return rows.map((f) => ({ id: f.id, setCode: f.set_code ?? null, setNo: f.set_no ?? null, itemNo: f.item_no ?? null, message: f.message,
       status: f.status, createdAt: f.created_at, email: f.email ?? null, displayName: f.display_name ?? null }));
   }
   async adminFeedbackDone(id: number, done: boolean) { await this.rpc('onet_admin_feedback_done', { p_id: id, p_done: done }); }

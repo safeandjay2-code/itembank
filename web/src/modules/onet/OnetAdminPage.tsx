@@ -41,7 +41,7 @@ export function OnetAdminPage() {
         </div>
       )}
 
-      <h2>แจ้งข้อผิดจากครูผู้ใช้</h2>
+      <h2>แจ้งข้อผิด / ข้อเสนอแนะจากครูผู้ใช้</h2>
       {fb && !fb.length && <p className="sub">ยังไม่มีการแจ้ง</p>}
       {fb && fb.length > 0 && (
         <div className="table-wrap">
@@ -49,7 +49,7 @@ export function OnetAdminPage() {
             <thead><tr><th>ชุด/ข้อ</th><th>ข้อความ</th><th>ผู้แจ้ง</th><th>วันที่</th><th></th></tr></thead>
             <tbody>{fb.map((f) => (
               <tr key={f.id} className={f.status === 'done' ? 'fb-done' : ''}>
-                <td><a href={href(`/onet/sets/${f.setCode}`)}>ชุดที่ {f.setNo}</a>{f.itemNo !== null ? ` ข้อ ${f.itemNo}` : ' (ทั้งชุด)'}</td>
+                <td>{f.setCode === null ? <b>ข้อเสนอแนะทั่วไป</b> : <><a href={href(`/onet/sets/${f.setCode}`)}>ชุดที่ {f.setNo}</a>{f.itemNo !== null ? ` ข้อ ${f.itemNo}` : ' (ทั้งชุด)'}</>}</td>
                 <td style={{ whiteSpace: 'pre-wrap' }}>{f.message}</td>
                 <td><span className="muted">{f.displayName ?? ''}{f.email ? ` · ${f.email}` : ''}</span></td>
                 <td>{thDate(f.createdAt)}</td>

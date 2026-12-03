@@ -121,6 +121,10 @@ test('แจกฟรี: ป้ายฉบับทดลอง · เคร�
   await expect(page.getByTestId('trial-note')).toBeVisible();
   await expect(page.getByTestId('onet-credit')).toContainText('Created by Teacher Worawut Laowang');
 
+  await page.getByTestId('report-general').click();
+  await page.getByLabel('ความคิดเห็นหรือข้อเสนอแนะ').fill('ใช้ง่ายมาก อยากให้มีชุด ป.5');
+  await page.getByRole('button', { name: 'ส่ง', exact: true }).click();
+  await expect(page.getByTestId('report-sent-general')).toBeVisible();
   await page.getByTestId('set-S04').click();
   await expect(page.getByTestId('set-trial-note')).toBeVisible();
   await expect(page.getByTestId('onet-credit')).toBeVisible();
@@ -136,12 +140,13 @@ test('แจกฟรี: ป้ายฉบับทดลอง · เคร�
   await expect(page.getByTestId('report-sent-set')).toBeVisible();
 
   await page.getByRole('link', { name: 'ผู้ดูแล O-NET' }).click();
-  await expect(page.getByTestId('onet-admin-stats')).toContainText('แจ้งข้อผิดค้าง2');
+  await expect(page.getByTestId('onet-admin-stats')).toContainText('แจ้งข้อผิดค้าง3');
   const fb = page.getByTestId('onet-admin-feedback');
   await expect(fb).toContainText('ชุดที่ 4 ข้อ 2');
   await expect(fb).toContainText('เฉลยข้อ 2 น่าจะเป็นตัวเลือก 3');
   await expect(fb).toContainText('(ทั้งชุด)');
+  await expect(fb).toContainText('ข้อเสนอแนะทั่วไป');
   await fb.locator('tr', { hasText: 'ข้อ 2' }).getByRole('button', { name: 'แก้แล้ว' }).click();
-  await expect(page.getByTestId('onet-admin-stats')).toContainText('แจ้งข้อผิดค้าง1');
+  await expect(page.getByTestId('onet-admin-stats')).toContainText('แจ้งข้อผิดค้าง2');
   await expect(fb.locator('tr.fb-done')).toHaveCount(1);
 });

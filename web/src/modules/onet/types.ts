@@ -116,8 +116,9 @@ export interface OnetAdminUser {
 
 export interface OnetFeedback {
   id: number;
-  setCode: string;
-  setNo: number;
+  /** null = ข้อเสนอแนะทั่วไป */
+  setCode: string | null;
+  setNo: number | null;
   itemNo: number | null;
   message: string;
   status: 'new' | 'done';
@@ -162,8 +163,8 @@ export interface OnetApi {
   adminRevoke(userId: string): Promise<void>;
   adminStats(): Promise<OnetAdminStats>;
 
-  /** แจ้งข้อผิด (itemNo = null คือแจ้งทั้งชุด) */
-  feedbackSubmit(setCode: string, itemNo: number | null, message: string): Promise<void>;
+  /** แจ้งข้อผิด (itemNo = null คือแจ้งทั้งชุด · setCode = null คือข้อเสนอแนะทั่วไป) */
+  feedbackSubmit(setCode: string | null, itemNo: number | null, message: string): Promise<void>;
   adminFeedback(): Promise<OnetFeedback[]>;
   adminFeedbackDone(id: number, done: boolean): Promise<void>;
 }

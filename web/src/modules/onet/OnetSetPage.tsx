@@ -8,39 +8,13 @@ import { getOnetTemplate, ONET_CURRENT_TEMPLATE } from '../print/onetTemplate';
 import { download } from '../analysis/ReportPage';
 import { Icon } from './Icon';
 import { LockPanel, OnetCredit, SetTag, useOnetCatalog } from './OnetHomePage';
+import { ReportButton } from './ReportButton';
 import { ONET_FILES, type OnetFileKind, type OnetSetDetail } from './types';
 import thai400 from '@fontsource/sarabun/files/sarabun-thai-400-normal.woff2?url';
 import thai700 from '@fontsource/sarabun/files/sarabun-thai-700-normal.woff2?url';
 import latin400 from '@fontsource/sarabun/files/sarabun-latin-400-normal.woff2?url';
 import latin700 from '@fontsource/sarabun/files/sarabun-latin-700-normal.woff2?url';
 import './onet.css';
-
-/** ปุ่มแจ้งข้อผิด (รายข้อ หรือทั้งชุดเมื่อ itemNo = null) */
-export function ReportButton({ code, itemNo }: { code: string; itemNo: number | null }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
-  const [err, setErr] = useState<string | null>(null);
-  async function send() {
-    setState('sending'); setErr(null);
-    try { await repo.onet.feedbackSubmit(code, itemNo, text); setState('sent'); setText(''); setOpen(false); }
-    catch (e) { setErr((e as Error).message); setState('idle'); }
-  }
-  const label = itemNo === null ? 'แจ้งข้อผิดของชุดนี้' : 'แจ้งข้อผิด';
-  if (state === 'sent' && !open) return <span className="ok-text" data-testid={`report-sent-${itemNo ?? 'set'}`}><Icon name="check" size={14} /> ส่งแล้ว ขอบคุณครับ</span>;
-  if (!open) return <button className="report-btn" onClick={() => setOpen(true)} data-testid={`report-${itemNo ?? 'set'}`}><Icon name="alert" size={13} /> {label}</button>;
-  return (
-    <div className="report-box">
-      <textarea aria-label={`รายละเอียดข้อผิด${itemNo === null ? '' : ` ข้อ ${itemNo}`}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000}
-        placeholder={itemNo === null ? 'เช่น ไฟล์ข้อสอบหน้า 3 พิมพ์ไม่ชัด' : `ข้อ ${itemNo} ผิดตรงไหน เช่น เฉลยควรเป็น 3 เพราะ…`} />
-      {err && <div className="error" role="alert">{err}</div>}
-      <div className="actions wrap" style={{ marginTop: 0 }}>
-        <button className="btn" onClick={send} disabled={state === 'sending' || text.trim().length < 3}>{state === 'sending' ? 'กำลังส่ง…' : 'ส่ง'}</button>
-        <button className="btn ghost" onClick={() => { setOpen(false); setErr(null); }}>ยกเลิก</button>
-      </div>
-    </div>
-  );
-}
 
 function useSet(code: string) {
   const [set, setSet] = useState<OnetSetDetail | null>(null);

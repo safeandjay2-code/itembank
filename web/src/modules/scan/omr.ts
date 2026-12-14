@@ -5,10 +5,11 @@
 import jsQR from 'jsqr';
 import { getTemplate, TEMPLATES, bubbleCenter, parseQrPayload, type QrData } from '../print/template';
 import { ONET_TEMPLATES, on1AllBubbles, parseOnetQrPayload, type OnetQrData } from '../print/onetTemplate';
+import { ALEVEL_TEMPLATES, alAsOnet, parseAlevelQrPayload, type AlevelQrData } from '../print/alevelTemplate';
 import { affineFromPoints, apply, fromPoints, localScale, type H, type Pt } from './homography';
 import { crop, downscale, grayToRgba, otsu, percentile, sample, sharpen, upscale, type Gray } from './image';
 
-export type ReadFailReason = 'no_qr' | 'not_our_sheet' | 'unknown_template' | 'corners' | 'low_contrast' | 'onet_sheet' | 'not_onet_sheet';
+export type ReadFailReason = 'no_qr' | 'not_our_sheet' | 'unknown_template' | 'corners' | 'low_contrast' | 'onet_sheet' | 'not_onet_sheet' | 'alevel_sheet' | 'not_alevel_sheet';
 
 export const FAIL_TH: Record<ReadFailReason, string> = {
   no_qr: 'ยังหา QR ไม่เจอ — ให้เห็นกระดาษทั้งแผ่นและถือนิ่ง ๆ',
@@ -18,6 +19,8 @@ export const FAIL_TH: Record<ReadFailReason, string> = {
   low_contrast: 'ภาพมืดหรือเบลอเกินไป — เพิ่มแสงหรือถือให้นิ่ง',
   onet_sheet: 'นี่คือกระดาษคำตอบ O-NET — ให้สแกนในห้อง O-NET',
   not_onet_sheet: 'นี่คือกระดาษคำตอบของคลังข้อสอบ ไม่ใช่กระดาษคำตอบ O-NET',
+  alevel_sheet: 'นี่คือกระดาษคำตอบ A-Level — ให้สแกนในห้อง A-Level',
+  not_alevel_sheet: 'นี่ไม่ใช่กระดาษคำตอบ A-Level',
 };
 
 export interface SheetReading {
@@ -64,7 +67,8 @@ interface SheetLayout {
   corner_marks: { size: number; top_left: number[][] };
 }
 
-type ParsedQr = { kind: 'ib'; qr: QrData; layout: SheetLayout | null } | { kind: 'onet'; qr: OnetQrData; layout: SheetLayout | null };
+type ParsedQr = { kind: 'ib'; qr: QrData; layout: SheetLayout | null } | { kind: 'onet'; qr: OnetQrData; layout: SheetLayout | null }
+  | { kind: 'alevel'; qr: AlevelQrData; layout: SheetLayout | null };
 
 interface QrHit { text: string; version: number; points: Array<{ mm: Pt; px: Pt }>; parsed: ParsedQr }
 
@@ -74,6 +78,8 @@ function parseAnyQr(text: string): ParsedQr | null {
   if (ib) return { kind: 'ib', qr: ib, layout: TEMPLATES[ib.template] ?? null };
   const on = parseOnetQrPayload(text);
   if (on) return { kind: 'onet', qr: on, layout: ONET_TEMPLATES[on.template] ?? null };
+  const al = parseAlevelQrPayload(text);
+  if (al) return { kind: 'alevel', qr: al, layout: ALEVEL_TEMPLATES[al.template] ?? null };
   return null;
 }
 
@@ -364,6 +370,7 @@ export function readSheet(g: Gray, opts: ReadOptions = {}): ReadResult {
   const { hit, raw } = findQr(g, opts.qrFactors ?? qrFactors(g.w, g.h), opts.sharpen ?? !opts.qrFactors);
   if (!hit) return fail(raw ? 'not_our_sheet' : 'no_qr');
   if (hit.parsed.kind === 'onet') return fail('onet_sheet');
+  if (hit.parsed.kind === 'alevel') return fail('alevel_sheet');
   const qr = hit.parsed.qr;
   if (!TEMPLATES[qr.template]) return fail('unknown_template', qr);
   const t = getTemplate(qr.template);
@@ -393,6 +400,7 @@ export function readOnetSheet(g: Gray, opts: ReadOptions = {}): OnetReadResult {
   const { hit, raw } = findQr(g, opts.qrFactors ?? qrFactors(g.w, g.h, [1400, 0, 1000]), opts.sharpen ?? !opts.qrFactors, ups);
   if (!hit) return failOnet(raw ? 'not_our_sheet' : 'no_qr');
   if (hit.parsed.kind === 'ib') return failOnet('not_onet_sheet');
+  if (hit.parsed.kind === 'alevel') return failOnet('alevel_sheet');
   const qr = hit.parsed.qr;
   const t = ONET_TEMPLATES[qr.template];
   if (!t) return failOnet('unknown_template', qr);
@@ -437,4 +445,41 @@ function shift(r: SheetReading, dx: number, dy = 0): SheetReading {
   const Hm = r.homography;
   const H2 = [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => T[i * 3] * Hm[j] + T[i * 3 + 1] * Hm[3 + j] + T[i * 3 + 2] * Hm[6 + j]));
   return { ...r, corners: r.corners.map((p) => ({ x: p.x + dx, y: p.y + dy })), homography: H2 };
+}
+
+/** ผลอ่านกระดาษคำตอบ A-Level (AL1) — ความเข้มดิบรายวงตามชื่อวงใน on1AllBubbles ของแบบ AL1
+ *  (set:1–6, q1:1–5 … q25:5, seat:c0:7, q26:c0:0 … q30:c5:9) */
+export interface AlevelSheetReading {
+  ok: true;
+  qr: AlevelQrData;
+  corners: Pt[];
+  homography: H;
+  darkness: Record<string, number>;
+  quality: SheetReading['quality'];
+}
+export interface AlevelReadFailure { ok: false; reason: ReadFailReason; message: string; qr?: AlevelQrData }
+export type AlevelReadResult = AlevelSheetReading | AlevelReadFailure;
+const failAl = (reason: ReadFailReason, qr?: AlevelQrData): AlevelReadFailure => ({ ok: false, reason, message: FAIL_TH[reason], qr });
+
+/** อ่านกระดาษคำตอบ A-Level (AL1) 1 แผ่น — A4 แนวตั้ง 1 คนต่อแผ่น · ขั้นตอนเดียวกับ readOnetSheet */
+export function readAlevelSheet(g: Gray, opts: ReadOptions = {}): AlevelReadResult {
+  const ups = (opts.qrUpscales ?? (opts.qrFactors ? [] : [1.6])).filter((u) => Math.max(g.w, g.h) * u <= 3200);
+  const { hit, raw } = findQr(g, opts.qrFactors ?? qrFactors(g.w, g.h, [1400, 0, 1000]), opts.sharpen ?? !opts.qrFactors, ups);
+  if (!hit) return failAl(raw ? 'not_our_sheet' : 'no_qr');
+  if (hit.parsed.kind !== 'alevel') return failAl('not_alevel_sheet');
+  const qr = hit.parsed.qr;
+  const t = ALEVEL_TEMPLATES[qr.template];
+  if (!t) return failAl('unknown_template', qr);
+  const loc = locate(g, hit, t);
+  if (typeof loc === 'string') return failAl(loc, qr);
+  const darkness: Record<string, number> = {};
+  for (const b of on1AllBubbles(alAsOnet(t))) {
+    const { inner, ring } = bubbleSampling(b.r);
+    let best = 0;
+    for (const dy of JITTER) for (const dx of JITTER)
+      best = Math.max(best, measureBubble(g, loc, { x: b.p.x + dx, y: b.p.y + dy }, inner, ring));
+    darkness[b.key] = best;
+  }
+  return { ok: true, qr, corners: loc.corners, homography: loc.H, darkness,
+    quality: { scale: loc.scale, contrast: loc.contrast, fitErrorMm: loc.fitErrorMm } };
 }

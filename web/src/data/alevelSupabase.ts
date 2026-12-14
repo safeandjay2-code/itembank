@@ -2,8 +2,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_RULES, type CardRules } from '../modules/alevel/cards';
 import type {
-  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelReportData, AlevelSetSummary, AlevelSubmitInput, AlevelSubmitResult,
+  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelSetSummary, AlevelSubmitInput, AlevelSubmitResult,
 } from '../modules/alevel/types';
+import { PARENT_TOKEN } from '../modules/alevel/types';
 
 export const toRules = (r: any): CardRules => ({ ...DEFAULT_RULES, ...(r ?? {}), cum14: r?.cum14 === undefined ? DEFAULT_RULES.cum14 : !!r.cum14,
   combined: r?.combined === undefined ? DEFAULT_RULES.combined : !!r.combined });
@@ -59,6 +60,39 @@ export class SupabaseAlevel implements AlevelApi {
       results: (d.results ?? []).map((r: any) => ({ setCode: r.set_code, setNo: r.set_no, answers: r.answers ?? [], correct: r.correct ?? [],
         errors: (r.errors ?? []).map(toErr), score: +r.score, bubbledSet: r.bubbled_set ?? null, setMismatch: !!r.set_mismatch,
         seatRead: r.seat_read ?? null, remarks: r.remarks ?? [], scannedAt: r.scanned_at })),
+    };
+  }
+
+  async linkGet(learnerId: string): Promise<AlevelParentLink | null> {
+    const d = await this.rpc('alevel_link_get', { p_learner: learnerId });
+    return d ? { token: d.token, createdAt: d.created_at } : null;
+  }
+  async linkCreate(learnerId: string): Promise<AlevelParentLink> {
+    const d = await this.rpc('alevel_link_create', { p_learner: learnerId });
+    return { token: d.token, createdAt: d.created_at };
+  }
+  async linkRevoke(learnerId: string) { await this.rpc('alevel_link_revoke', { p_learner: learnerId }); }
+
+  async parentReport(token: string): Promise<AlevelParentReport> {
+    if (!PARENT_TOKEN.test(token)) throw new Error('ลิงก์รายงานไม่ถูกต้อง');
+    const d = await this.rpc('alevel_parent_report', { p_token: token });
+    const sets: AlevelSetSummary[] = (d.sets ?? []).filter((s: any) => s.set_no <= 5)
+      .map((s: any) => ({ code: s.code, setNo: s.set_no, title: `ชุดที่ ${s.set_no}`, bubbleCode: String(s.set_no), itemCount: +s.item_count, maxScore: +s.max_score }));
+    const code = new Map(sets.map((s) => [s.setNo, s.code]));
+    const phone = typeof d.contact?.phone === 'string' && d.contact.phone.trim() ? d.contact.phone.trim() : null;
+    return {
+      learnerName: d.learner?.name ?? '', phone,
+      data: {
+        learner: { id: '', name: d.learner?.name ?? '', seatNo: null, note: null },
+        rules: toRules(d.rules), groups: toGroups(d.groups), sets,
+        items: (d.items ?? []).filter((i: any) => i.set_no <= 5).map((i: any) => ({ setCode: code.get(i.set_no) ?? '', setNo: i.set_no,
+          itemNo: i.item_no, kind: 'mcq5' as const, points: +i.points, groups: (i.groups ?? []).map((g: any) => ({ code: g.code, main: !!g.main })) })),
+        // answers: ตอบแล้ว = '' (ไม่ส่งคำตอบจริงมา) · errors: มีแค่กลุ่มทักษะของความคลาดเคลื่อน
+        results: (d.results ?? []).filter((r: any) => r.set_no <= 5).map((r: any) => ({ setCode: code.get(r.set_no) ?? '', setNo: r.set_no,
+          answers: (r.answered ?? []).map((a: boolean) => (a ? '' : null)), correct: r.correct ?? [],
+          errors: (r.error_groups ?? []).map((g: string | null) => (g ? { errorId: '', label: null, group: g } : null)),
+          score: +r.score, bubbledSet: null, setMismatch: false, seatRead: null, remarks: [], scannedAt: r.scanned_at })),
+      },
     };
   }
 }

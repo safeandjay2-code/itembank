@@ -2,9 +2,10 @@
 // ชุดสาธิตใช้ "เฉลยปลอม" และกลุ่มทักษะสมมติ — repo เป็นสาธารณะ ห้ามใส่เฉลย/ตัวลวงของชุดจริงที่นี่
 import { DEFAULT_RULES, type SkillGroup } from '../modules/alevel/cards';
 import type {
-  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelReportData, AlevelResult, AlevelSetSummary, AlevelSubmitInput,
+  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelResult, AlevelSetSummary, AlevelSubmitInput,
   AlevelSubmitResult,
 } from '../modules/alevel/types';
+import { PARENT_TOKEN } from '../modules/alevel/types';
 
 const DEMO_GROUPS: SkillGroup[] = [
   { code: 'A1', name: 'พีชคณิตพื้นฐาน (สาธิต)', strand: 'พีชคณิตและจำนวนจริง', weight: 12 },
@@ -61,6 +62,7 @@ export class MemoryAlevel implements AlevelApi {
     title: `ชุดสาธิต A-Level คณิตประยุกต์ 1 ชุดที่ ${n}${n === 6 ? ' (สำรอง)' : ''}`, items: demoItems(n) }));
   private learners: MemLearner[] = [];
   private results = new Map<string, AlevelResult>();   // `${learner}|${set}`
+  private links = new Map<string, AlevelParentLink>(); // learner → ลิงก์ผู้ปกครอง
   private seq = 0;
 
   constructor(private isAdmin: () => boolean) {}
@@ -105,6 +107,7 @@ export class MemoryAlevel implements AlevelApi {
   async learnerDelete(id: string) {
     this.learner(id);
     this.learners = this.learners.filter((l) => l.id !== id);
+    this.links.delete(id);
     for (const k of [...this.results.keys()]) if (k.startsWith(`${id}|`)) this.results.delete(k);
   }
 
@@ -139,6 +142,39 @@ export class MemoryAlevel implements AlevelApi {
       items: this.sets.flatMap((s) => s.items.map((it) => ({ setCode: s.code, setNo: s.setNo, itemNo: it.itemNo, kind: it.kind,
         points: it.points, groups: it.groups.map((g) => ({ ...g })) }))),
       results: [...this.results.entries()].filter(([k]) => k.startsWith(`${learnerId}|`)).map(([, r]) => r).sort((a, b) => a.setNo - b.setNo),
+    };
+  }
+
+  async linkGet(learnerId: string) { this.learner(learnerId); return this.links.get(learnerId) ?? null; }
+  async linkCreate(learnerId: string) {
+    this.learner(learnerId);
+    const b = new Uint8Array(32);
+    crypto.getRandomValues(b);
+    const link = { token: [...b].map((x) => x.toString(16).padStart(2, '0')).join(''), createdAt: new Date().toISOString() };
+    this.links.set(learnerId, link);
+    return link;
+  }
+  async linkRevoke(learnerId: string) { this.learner(learnerId); this.links.delete(learnerId); }
+
+  /** ไม่ต้องเป็นผู้ดูแล — เหมือน alevel_parent_report: ชุด 1–5 เท่านั้น ไม่มีคำตอบจริง/รหัสความผิดพลาด/ชื่อความผิดพลาด */
+  async parentReport(token: string): Promise<AlevelParentReport> {
+    if (!PARENT_TOKEN.test(token)) throw new Error('ลิงก์รายงานไม่ถูกต้อง');
+    const id = [...this.links.entries()].find(([, k]) => k.token === token)?.[0];
+    const l = id && this.learners.find((x) => x.id === id);
+    if (!l) throw new Error('ลิงก์รายงานนี้ใช้ไม่ได้แล้ว');
+    const sets = this.sets.filter((s) => s.setNo <= 5);
+    return {
+      learnerName: l.name, phone: null,
+      data: {
+        learner: { id: '', name: l.name, seatNo: null, note: null }, rules: { ...DEFAULT_RULES }, groups: DEMO_GROUPS.map((g) => ({ ...g })),
+        sets: sets.map((s) => ({ ...this.summary(s), title: `ชุดที่ ${s.setNo}` })),
+        items: sets.flatMap((s) => s.items.map((it) => ({ setCode: s.code, setNo: s.setNo, itemNo: it.itemNo, kind: 'mcq5' as const,
+          points: it.points, groups: it.groups.map((g) => ({ ...g })) }))),
+        results: [...this.results.entries()].filter(([k]) => k.startsWith(`${l.id}|`)).map(([, r]) => r).filter((r) => r.setNo <= 5)
+          .sort((a, b) => a.setNo - b.setNo).map((r) => ({ setCode: r.setCode, setNo: r.setNo, answers: r.answers.map((a) => (a == null ? null : '')),
+            correct: [...r.correct], errors: r.errors.map((e) => (e?.group ? { errorId: '', label: null, group: e.group } : null)), score: r.score,
+            bubbledSet: null, setMismatch: false, seatRead: null, remarks: [], scannedAt: r.scannedAt })),
+      },
     };
   }
 }

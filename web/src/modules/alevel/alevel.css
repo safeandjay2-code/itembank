@@ -59,3 +59,4 @@
 .al-cards .al-strand th { background: var(--none-bg); text-align: left; }
 .al-dim td { color: var(--muted); }
 @media (max-width: 760px) { .al-hero { grid-template-columns: 1fr; } .al-tiles { grid-template-columns: repeat(3, 1fr); } }
+.al-link input { width: 100%; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; font-size: .9rem; font-family: monospace; }

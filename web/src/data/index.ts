@@ -3,6 +3,9 @@ import { MemoryRepo } from './memoryRepo';
 import { SupabaseRepo } from './supabaseRepo';
 import { onetSheetSvg } from '../modules/print/onetSheetSvg';
 import { getOnetTemplate, on1AllBubbles } from '../modules/print/onetTemplate';
+import { alevelSheetSvg } from '../modules/print/alevelSheetSvg';
+import { alAsOnet, getAlevelTemplate } from '../modules/print/alevelTemplate';
+import { alevelDemoKey } from './alevelMemory';
 
 // เลือกแหล่งข้อมูลจากค่าตั้งใน .env  (VITE_DATA_MODE=memory สำหรับโหมดสาธิต/ทดสอบ)
 function createRepo(): Repo {
@@ -27,6 +30,13 @@ if (repo instanceof MemoryRepo && typeof window !== 'undefined') {
       const t = getOnetTemplate(1);
       return { svg: onetSheetSvg(t, { setCode, subtitle: `ชุดติว O-NET คณิตศาสตร์ ป.6 · ชุดที่ ${Number(setCode.slice(1))}` }),
         paper: t.paper, bubbles: on1AllBubbles(t).map((b) => ({ key: b.key, x: b.p.x, y: b.p.y, r: b.r })) };
+    },
+    /** กระดาษคำตอบ A-Level (AL1) + ตำแหน่งวง (มม.) + เฉลยสาธิตของชุด ให้ชุดทดสอบฝนและถ่ายภาพจำลอง */
+    alevelSheet: (setNo: number) => {
+      const t = getAlevelTemplate(1);
+      return { svg: alevelSheetSvg(t, { setCode: `S0${setNo}`, subtitle: 'ทดสอบ' }), paper: t.paper,
+        bubbles: on1AllBubbles(alAsOnet(t)).map((b) => ({ key: b.key, x: b.p.x, y: b.p.y, r: b.r })),
+        key: alevelDemoKey(setNo).map(String) };
     },
   };
 }

@@ -60,7 +60,8 @@ const NAV_ONET: Array<{ path: string; label: string }> = [
 /** ห้อง A-Level (ติวรายคน) — เฉพาะผู้ดูแล */
 function alevelPage(route: Route, isBankAdmin: boolean) {
   const path = route.path;
-  if (!isBankAdmin) return <div className="card">ห้อง A-Level สำหรับผู้ดูแลระบบเท่านั้น</div>;
+  // ไม่ใช่ผู้ดูแล: ทำเหมือนไม่มีหน้านี้ (ไม่บอกว่ามีห้อง A-Level) → กลับหน้าแรก
+  if (!isBankAdmin) return null;
   let m: RegExpExecArray | null;
   if (path === '/alevel') return <AlevelHomePage />;
   if (path === '/alevel/scan') return <AlevelScanPage route={route} />;

@@ -62,4 +62,10 @@ test('ห้อง A-Level ไม่อยู่ในเมนูของบ�
   await loginAs(page, 'onet@itembank.local');
   await expect(page.getByRole('link', { name: 'ชุดติว O-NET' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'ห้อง A-Level' })).toHaveCount(0);
+  // เข้าทางลิงก์ตรงก็ไม่เห็นหน้า A-Level
+  for (const path of ['/alevel', '/alevel/scan', '/alevel/sheets', '/alevel/learners/x']) {
+    await page.goto(`/#${path}`);
+    await expect(page.getByRole('link', { name: 'ชุดติว O-NET' })).toBeVisible();
+    await expect(page.getByText('A-Level')).toHaveCount(0);
+  }
 });

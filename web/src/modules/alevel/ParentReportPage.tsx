@@ -1,19 +1,14 @@
-// เฟส 4 หน้ารายงานผู้ปกครอง — เปิดจากลิงก์เฉพาะนักเรียนแต่ละคน (#/r/<รหัส>) ไม่ต้องล็อกอิน
-import { useEffect, useState } from 'react';
+// หน้าที่เปิดจากลิงก์ ไม่ต้องล็อกอิน: #/r/<รหัส> ผู้ปกครอง (ฉบับที่ครูยืนยัน) · #/s/<รหัส> นักเรียน (เห็นก่อน + รับทราบ)
+import { useEffect } from 'react';
 import { repo } from '../../data';
-import { ParentReportView } from './ParentReportView';
-import type { AlevelParentReport } from './types';
-import './parent.css';
+import { ParentReportScreen, StudentReportScreen } from './sendFlow';
 
-/** หน้าที่เปิดจากลิงก์ #/r/<รหัส> */
 export function ParentReportPage({ token }: { token: string }) {
-  const [report, setReport] = useState<AlevelParentReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    document.title = 'รายงานผลการประเมินทักษะ · คณิตครูวรวุฒิ';
-    repo.alevel.parentReport(token).then(setReport, (e) => setError((e as Error).message));
-  }, [token]);
-  if (error) return <div className="pr-page"><div className="pr-error" role="alert">{error}<br /><span className="pr-muted">กรุณาติดต่อครูวรวุฒิเพื่อขอลิงก์ใหม่</span></div></div>;
-  if (!report) return <div className="pr-page"><p className="pr-loading">กำลังโหลดรายงาน…</p></div>;
-  return <ParentReportView report={report} mock={repo.mode === 'memory'} />;
+  useEffect(() => { document.title = 'รายงานผลการประเมินทักษะ · คณิตครูวรวุฒิ'; }, []);
+  return <ParentReportScreen api={repo.alevel} token={token} mock={repo.mode === 'memory'} />;
+}
+
+export function StudentReportPage({ token }: { token: string }) {
+  useEffect(() => { document.title = 'รายงานผลการประเมินทักษะ (ฉบับนักเรียน) · คณิตครูวรวุฒิ'; }, []);
+  return <StudentReportScreen api={repo.alevel} token={token} mock={repo.mode === 'memory'} />;
 }

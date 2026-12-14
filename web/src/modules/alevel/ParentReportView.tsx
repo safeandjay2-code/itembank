@@ -1,6 +1,6 @@
 // เฟส 4 ตัวหน้ารายงานผู้ปกครอง "คณิตครูวรวุฒิ" (แสดงผลอย่างเดียว ไม่เรียกฐานข้อมูล)
 //   หน้าตาตามต้นแบบที่ครูวรวุฒิเลือก (มือถือ 390px) · ข้อมูลจาก buildParentView เท่านั้น · ไม่มีชุดที่ 6
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { CARD_LABEL, type CardLevel } from './cards';
 import { buildParentView, LEVELS, thaiDate, type ParentCard, type ParentView } from './parentView';
 import type { AlevelParentReport } from './types';
@@ -34,7 +34,10 @@ function CardDetail({ c }: { c: ParentCard }) {
   );
 }
 
-export function ParentReportView({ report, mock }: { report: AlevelParentReport; mock?: boolean }) {
+/** audience: parent = หน้าผู้ปกครอง (ฉบับที่ครูยืนยัน) · student = หน้านักเรียน (เห็นก่อน มีกล่องรับทราบที่ before/after) */
+export function ParentReportView({ report, mock, audience = 'parent', before, after }: {
+  report: AlevelParentReport; mock?: boolean; audience?: 'parent' | 'student'; before?: ReactNode; after?: ReactNode;
+}) {
   const v: ParentView = useMemo(() => buildParentView(report.data), [report]);
   const [open, toggle] = useToggle(v.ranked[0] ? [`r-${v.ranked[0].code}`] : []);
   const tops = v.topics.length;
@@ -50,16 +53,20 @@ export function ParentReportView({ report, mock }: { report: AlevelParentReport;
           {mock && <div className="pr-mock">ข้อมูลจำลอง</div>}
         </div>
         <div>
-          <div className="pr-kicker">รายงานผลการประเมินทักษะ {v.stageTitle}</div>
+          <div className="pr-kicker">รายงานผลการประเมินทักษะ {v.stageTitle}{audience === 'student' ? ' · ฉบับนักเรียน' : ''}</div>
           <h1>A-Level คณิตศาสตร์ประยุกต์ 1</h1>
         </div>
-        <div className="pr-meta"><div>นักเรียน: {report.learnerName}</div><div>วันที่: {thaiDate(v.issuedAt)}</div></div>
+        <div className="pr-meta"><div>นักเรียน: {report.learnerName}</div><div>วันที่: {thaiDate(audience === 'parent' && report.releasedAt ? report.releasedAt : v.issuedAt)}</div></div>
       </header>
+
+      {before}
 
       {v.waiting ? (
         <section className="pr-summary" data-testid="parent-waiting">
           <div className="pr-key"><div className="pr-key-title">ยังไม่มีผลการประเมิน</div>
-            รายงานจะแสดงเมื่อครูบันทึกผลการสอบชุดที่ 1 และชุดที่ 2 ครบทั้งสองชุดแล้ว</div>
+            {audience === 'parent'
+              ? 'รายงานฉบับแรกจะแสดงเมื่อครูวรวุฒิยืนยันผลการประเมินหลังสอบชุดที่ 1–2 แล้ว'
+              : 'รายงานจะแสดงเมื่อครูบันทึกผลการสอบชุดที่ 1 และชุดที่ 2 ครบทั้งสองชุดแล้ว'}</div>
         </section>
       ) : (
         <>
@@ -216,6 +223,8 @@ export function ParentReportView({ report, mock }: { report: AlevelParentReport;
           ))}
         </div>
       </section>
+
+      {after}
 
       <footer className="pr-foot">
         {report.phone && (

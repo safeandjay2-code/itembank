@@ -32,7 +32,7 @@ import { OnetAdminPage } from './modules/onet/OnetAdminPage';
 import { AlevelHomePage, AlevelSheetsPage } from './modules/alevel/AlevelHomePage';
 import { AlevelScanPage } from './modules/alevel/AlevelScanPage';
 import { AlevelReportPage } from './modules/alevel/AlevelReportPage';
-import { ParentReportPage } from './modules/alevel/ParentReportPage';
+import { ParentReportPage, StudentReportPage } from './modules/alevel/ParentReportPage';
 import { useRoute, type Route } from './ui/router';
 
 // เมนูของระบบ — โมดูลที่ยังไม่สร้างแสดงเป็น "เร็ว ๆ นี้" พร้อมเฟส (เพิ่มหน้าใหม่ได้ที่นี่ที่เดียว)
@@ -105,6 +105,8 @@ export function App() {
   // ลิงก์รายงานผู้ปกครอง A-Level (#/r/<รหัส>) — เปิดได้โดยไม่ต้องล็อกอิน ไม่มีเมนูระบบ
   const parentLink = /^\/r\/([^/]*)$/.exec(route.path);
   if (parentLink) return <ParentReportPage key={parentLink[1]} token={parentLink[1]} />;
+  const studentLink = /^\/s\/([^/]*)$/.exec(route.path);
+  if (studentLink) return <StudentReportPage key={studentLink[1]} token={studentLink[1]} />;
 
   if (!auth) return <main><p className="sub">กำลังโหลด…</p></main>;
   if (!auth.signedIn) return <LoginPage />;

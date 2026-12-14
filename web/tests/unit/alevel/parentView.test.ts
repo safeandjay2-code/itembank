@@ -133,6 +133,10 @@ describe('ลิงก์รายงานผู้ปกครอง (โห�
     expect(await m.linkGet(id)).toBeNull();
     const k = await m.linkCreate(id);
     expect(k.token).toMatch(/^[0-9a-f]{64}$/);
+    // เฟส 5: ผู้ปกครองเห็นผลหลังนักเรียนเห็นและครูยืนยันแล้วเท่านั้น
+    expect((await m.parentReport(k.token)).data.results).toEqual([]);
+    await m.markSeen(id, 1);
+    await m.release(id, 1);
     admin = false;
     const r = await m.parentReport(k.token);
     expect(r.learnerName).toBe('นักเรียนทดสอบ');

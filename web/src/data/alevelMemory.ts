@@ -2,10 +2,10 @@
 // ชุดสาธิตใช้ "เฉลยปลอม" และกลุ่มทักษะสมมติ — repo เป็นสาธารณะ ห้ามใส่เฉลย/ตัวลวงของชุดจริงที่นี่
 import { DEFAULT_RULES, type SkillGroup } from '../modules/alevel/cards';
 import type {
-  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelResult, AlevelSetSummary, AlevelSubmitInput,
+  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelRoundState, AlevelSendState, AlevelStudentReport, AlevelResult, AlevelSetSummary, AlevelSubmitInput,
   AlevelSubmitResult,
 } from '../modules/alevel/types';
-import { PARENT_TOKEN } from '../modules/alevel/types';
+import { PARENT_TOKEN, REPORT_ROUNDS, roundMaxSet } from '../modules/alevel/types';
 
 const DEMO_GROUPS: SkillGroup[] = [
   { code: 'A1', name: 'พีชคณิตพื้นฐาน (สาธิต)', strand: 'พีชคณิตและจำนวนจริง', weight: 12 },
@@ -55,6 +55,16 @@ function errorOf(it: DemoItem, a: string | null): AlevelItemError | null {
   return id ? { errorId: id, label: DEMO_ERRORS[id]?.label ?? null, group: DEMO_ERRORS[id]?.group ?? null } : null;
 }
 
+interface MemRound { seenAt: string | null; seenVia: 'link' | 'teacher' | null; releasedAt: string | null; payload: AlevelReportData | null; dataAt: string | null }
+const newToken = () => {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+};
+// เวลาที่เพิ่มขึ้นเสมอ (กดติดกันในเสี้ยววินาทียังเรียงลำดับได้)
+let lastNow = 0;
+const nowIso = () => { lastNow = Math.max(Date.now(), lastNow + 1); return new Date(lastNow).toISOString(); };
+
 interface MemLearner { id: string; name: string; seatNo: number | null; note: string | null; createdAt: string }
 
 export class MemoryAlevel implements AlevelApi {
@@ -63,6 +73,8 @@ export class MemoryAlevel implements AlevelApi {
   private learners: MemLearner[] = [];
   private results = new Map<string, AlevelResult>();   // `${learner}|${set}`
   private links = new Map<string, AlevelParentLink>(); // learner → ลิงก์ผู้ปกครอง
+  private studentLinks = new Map<string, AlevelParentLink>(); // learner → ลิงก์นักเรียน
+  private rounds = new Map<string, MemRound>(); // `${learner}|${round}`
   private seq = 0;
 
   constructor(private isAdmin: () => boolean) {}
@@ -108,6 +120,8 @@ export class MemoryAlevel implements AlevelApi {
     this.learner(id);
     this.learners = this.learners.filter((l) => l.id !== id);
     this.links.delete(id);
+    this.studentLinks.delete(id);
+    for (const k of [...this.rounds.keys()]) if (k.startsWith(`${id}|`)) this.rounds.delete(k);
     for (const k of [...this.results.keys()]) if (k.startsWith(`${id}|`)) this.results.delete(k);
   }
 
@@ -124,7 +138,7 @@ export class MemoryAlevel implements AlevelApi {
     const score = s.items.reduce((a, it, n) => a + (correct[n] ? it.points : 0), 0);
     const setMismatch = i.bubbledSet !== s.bubbleCode;
     this.results.set(k, { setCode: s.code, setNo: s.setNo, answers: [...i.answers], correct, errors, score, bubbledSet: i.bubbledSet,
-      setMismatch, seatRead: i.seatRead, remarks: [...i.remarks], scannedAt: new Date().toISOString() });
+      setMismatch, seatRead: i.seatRead, remarks: [...i.remarks], scannedAt: nowIso() });
     return { status: old ? 'replaced' : 'saved', score, maxScore: this.summary(s).maxScore, correctCount: correct.filter(Boolean).length,
       itemCount: s.items.length, correct, errors, setMismatch };
   }
@@ -148,33 +162,116 @@ export class MemoryAlevel implements AlevelApi {
   async linkGet(learnerId: string) { this.learner(learnerId); return this.links.get(learnerId) ?? null; }
   async linkCreate(learnerId: string) {
     this.learner(learnerId);
-    const b = new Uint8Array(32);
-    crypto.getRandomValues(b);
-    const link = { token: [...b].map((x) => x.toString(16).padStart(2, '0')).join(''), createdAt: new Date().toISOString() };
+    const link = { token: newToken(), createdAt: nowIso() };
     this.links.set(learnerId, link);
     return link;
   }
   async linkRevoke(learnerId: string) { this.learner(learnerId); this.links.delete(learnerId); }
 
-  /** ไม่ต้องเป็นผู้ดูแล — เหมือน alevel_parent_report: ชุด 1–5 เท่านั้น ไม่มีคำตอบจริง/รหัสความผิดพลาด/ชื่อความผิดพลาด */
-  async parentReport(token: string): Promise<AlevelParentReport> {
-    if (!PARENT_TOKEN.test(token)) throw new Error('ลิงก์รายงานไม่ถูกต้อง');
-    const id = [...this.links.entries()].find(([, k]) => k.token === token)?.[0];
-    const l = id && this.learners.find((x) => x.id === id);
-    if (!l) throw new Error('ลิงก์รายงานนี้ใช้ไม่ได้แล้ว');
+  // ---------- เฟส 5 (เหมือน migration 0020) ----------
+  private resultsOf(id: string) {
+    return [...this.results.entries()].filter(([k]) => k.startsWith(`${id}|`)).map(([, r]) => r);
+  }
+  private readyRound(id: string): number | null {
+    const have = new Set(this.resultsOf(id).map((r) => r.setNo));
+    let ready: number | null = null;
+    for (const r of [1, 2, 3]) if (Array.from({ length: roundMaxSet(r) }, (_, i) => i + 1).every((n) => have.has(n))) ready = r;
+    return ready;
+  }
+  private dataAt(id: string, maxSet: number) {
+    const ts = this.resultsOf(id).filter((r) => r.setNo <= maxSet).map((r) => r.scannedAt).sort();
+    return ts.length ? ts[ts.length - 1] : null;
+  }
+  /** ข้อมูลที่ออกนอกระบบ: ชุด/ข้อ 1–5 · ผลชุด 1..maxSet · ไม่มีคำตอบจริง/รหัสความผิดพลาด/ชื่อความผิดพลาด */
+  private payload(l: MemLearner, maxSet: number): AlevelReportData {
     const sets = this.sets.filter((s) => s.setNo <= 5);
     return {
-      learnerName: l.name, phone: null,
-      data: {
-        learner: { id: '', name: l.name, seatNo: null, note: null }, rules: { ...DEFAULT_RULES }, groups: DEMO_GROUPS.map((g) => ({ ...g })),
-        sets: sets.map((s) => ({ ...this.summary(s), title: `ชุดที่ ${s.setNo}` })),
-        items: sets.flatMap((s) => s.items.map((it) => ({ setCode: s.code, setNo: s.setNo, itemNo: it.itemNo, kind: 'mcq5' as const,
-          points: it.points, groups: it.groups.map((g) => ({ ...g })) }))),
-        results: [...this.results.entries()].filter(([k]) => k.startsWith(`${l.id}|`)).map(([, r]) => r).filter((r) => r.setNo <= 5)
-          .sort((a, b) => a.setNo - b.setNo).map((r) => ({ setCode: r.setCode, setNo: r.setNo, answers: r.answers.map((a) => (a == null ? null : '')),
-            correct: [...r.correct], errors: r.errors.map((e) => (e?.group ? { errorId: '', label: null, group: e.group } : null)), score: r.score,
-            bubbledSet: null, setMismatch: false, seatRead: null, remarks: [], scannedAt: r.scannedAt })),
-      },
+      learner: { id: '', name: l.name, seatNo: null, note: null }, rules: { ...DEFAULT_RULES }, groups: DEMO_GROUPS.map((g) => ({ ...g })),
+      sets: sets.map((s) => ({ ...this.summary(s), title: `ชุดที่ ${s.setNo}` })),
+      items: sets.flatMap((s) => s.items.map((it) => ({ setCode: s.code, setNo: s.setNo, itemNo: it.itemNo, kind: 'mcq5' as const,
+        points: it.points, groups: it.groups.map((g) => ({ ...g })) }))),
+      results: this.resultsOf(l.id).filter((r) => r.setNo <= Math.min(maxSet, 5))
+        .sort((a, b) => a.setNo - b.setNo).map((r) => ({ setCode: r.setCode, setNo: r.setNo, answers: r.answers.map((a) => (a == null ? null : '')),
+          correct: [...r.correct], errors: r.errors.map((e) => (e?.group ? { errorId: '', label: null, group: e.group } : null)), score: r.score,
+          bubbledSet: null, setMismatch: false, seatRead: null, remarks: [], scannedAt: r.scannedAt })),
     };
+  }
+  private round(id: string, r: number) {
+    const k = `${id}|${r}`;
+    if (!this.rounds.has(k)) this.rounds.set(k, { seenAt: null, seenVia: null, releasedAt: null, payload: null, dataAt: null });
+    return this.rounds.get(k)!;
+  }
+  private needReady(id: string, r: number, msg = 'รอบนี้ยังสอบไม่ครบ') {
+    if (!REPORT_ROUNDS[r]) throw new Error('รอบรายงานไม่ถูกต้อง');
+    if ((this.readyRound(id) ?? 0) < r) throw new Error(msg);
+  }
+
+  async sendState(learnerId: string): Promise<AlevelSendState> {
+    this.learner(learnerId);
+    const ready = this.readyRound(learnerId);
+    const rounds: AlevelRoundState[] = [1, 2, 3].map((r) => {
+      const x = this.rounds.get(`${learnerId}|${r}`);
+      return { round: r, ready: ready != null && r <= ready, seenAt: x?.seenAt ?? null, seenVia: x?.seenVia ?? null,
+        releasedAt: x?.releasedAt ?? null, changed: !!x?.releasedAt && x.dataAt !== this.dataAt(learnerId, roundMaxSet(r)) };
+    });
+    return { studentLink: this.studentLinks.get(learnerId) ?? null, parentLink: this.links.get(learnerId) ?? null, readyRound: ready, rounds };
+  }
+  async studentLinkCreate(learnerId: string) {
+    this.learner(learnerId);
+    const link = { token: newToken(), createdAt: nowIso() };
+    this.studentLinks.set(learnerId, link);
+    return link;
+  }
+  async studentLinkRevoke(learnerId: string) { this.learner(learnerId); this.studentLinks.delete(learnerId); }
+  async markSeen(learnerId: string, round: number) {
+    this.learner(learnerId);
+    this.needReady(learnerId, round);
+    const x = this.round(learnerId, round);
+    if (!x.seenAt) { x.seenAt = nowIso(); x.seenVia = 'teacher'; }
+  }
+  async release(learnerId: string, round: number) {
+    const l = this.learner(learnerId);
+    this.needReady(learnerId, round);
+    const x = this.rounds.get(`${learnerId}|${round}`);
+    if (!x?.seenAt) throw new Error('นักเรียนยังไม่ได้ดูรายงานรอบนี้');
+    x.payload = this.payload(l, roundMaxSet(round));
+    x.dataAt = this.dataAt(learnerId, roundMaxSet(round));
+    x.releasedAt = nowIso();
+  }
+  async unrelease(learnerId: string, round: number) {
+    this.learner(learnerId);
+    const x = this.rounds.get(`${learnerId}|${round}`);
+    if (x) { x.releasedAt = null; x.payload = null; x.dataAt = null; }
+  }
+
+  private byToken(map: Map<string, AlevelParentLink>, token: string) {
+    if (!PARENT_TOKEN.test(token)) throw new Error('ลิงก์รายงานไม่ถูกต้อง');
+    const id = [...map.entries()].find(([, k]) => k.token === token)?.[0];
+    const l = id && this.learners.find((x) => x.id === id);
+    if (!l) throw new Error('ลิงก์รายงานนี้ใช้ไม่ได้แล้ว');
+    return l;
+  }
+  /** ไม่ต้องเป็นผู้ดูแล — รอบล่าสุดที่สอบครบ */
+  async studentReport(token: string): Promise<AlevelStudentReport> {
+    const l = this.byToken(this.studentLinks, token);
+    const r = this.readyRound(l.id);
+    return { learnerName: l.name, phone: null, data: this.payload(l, r ? roundMaxSet(r) : 0), round: r,
+      seenAt: r ? this.rounds.get(`${l.id}|${r}`)?.seenAt ?? null : null };
+  }
+  async studentAck(token: string, round: number) {
+    const l = this.byToken(this.studentLinks, token);
+    if (!REPORT_ROUNDS[round] || (this.readyRound(l.id) ?? 0) < round) throw new Error('ยังไม่มีรายงานรอบนี้');
+    const x = this.round(l.id, round);
+    if (!x.seenAt) { x.seenAt = nowIso(); x.seenVia = 'link'; }
+    return x.seenAt;
+  }
+  /** ไม่ต้องเป็นผู้ดูแล — เหมือน alevel_parent_report (0020): ฉบับที่ครูยืนยันรอบล่าสุดเท่านั้น */
+  async parentReport(token: string): Promise<AlevelParentReport> {
+    const l = this.byToken(this.links, token);
+    const r = [3, 2, 1].find((n) => this.rounds.get(`${l.id}|${n}`)?.releasedAt) ?? null;
+    const x = r ? this.rounds.get(`${l.id}|${r}`)! : null;
+    const data = x?.payload ? structuredClone(x.payload) : this.payload(l, 0);
+    data.learner = { ...data.learner, name: l.name };
+    return { learnerName: l.name, phone: null, data, round: r, releasedAt: x?.releasedAt ?? null };
   }
 }

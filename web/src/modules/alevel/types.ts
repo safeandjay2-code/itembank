@@ -74,7 +74,40 @@ export interface AlevelParentLink { token: string; createdAt: string }
 
 /** ข้อมูลหน้าผู้ปกครอง (alevel_parent_report) — มีเฉพาะชุด 1–5 · ไม่มีเฉลย ตัวลวง คำตอบที่ระบาย หรือรหัสผู้เรียน
  *  data ใช้รูปแบบเดียวกับรายงานครูเพื่อคิดระดับด้วยตัวคำนวณเดียวกัน (answers มีแค่ "ตอบแล้ว"/null · errors มีแค่กลุ่มทักษะ) */
-export interface AlevelParentReport { learnerName: string; phone: string | null; data: AlevelReportData }
+export interface AlevelParentReport {
+  learnerName: string;
+  phone: string | null;
+  data: AlevelReportData;
+  /** เฟส 5: รอบที่ครูยืนยัน (1 = หลังชุด 1–2 · 2 = หลังชุด 3–4 · 3 = หลังชุด 5) · null = ยังไม่ยืนยันสักรอบ (ไม่มีผล) */
+  round?: number | null;
+  releasedAt?: string | null;
+}
+
+/** หน้านักเรียน (เฟส 5): รอบล่าสุดที่สอบครบ · seenAt = กดรับทราบรอบนี้แล้วเมื่อไร */
+export interface AlevelStudentReport extends AlevelParentReport { round: number | null; seenAt: string | null }
+
+/** รอบรายงานตามแผนคอร์ส (ชุดที่ 6 ไม่อยู่ในรอบใด) */
+export const REPORT_ROUNDS: Record<number, number[]> = { 1: [1, 2], 2: [3, 4], 3: [5] };
+export const roundMaxSet = (r: number) => Math.max(...(REPORT_ROUNDS[r] ?? [0]));
+
+export interface AlevelRoundState {
+  round: number;
+  /** สอบครบทุกชุดถึงชุดสุดท้ายของรอบแล้ว */
+  ready: boolean;
+  seenAt: string | null;
+  /** link = นักเรียนกดรับทราบเอง · teacher = ครูบันทึกว่าดูด้วยกันแล้ว */
+  seenVia: 'link' | 'teacher' | null;
+  releasedAt: string | null;
+  /** ผลสแกนเปลี่ยนหลังครูยืนยัน — ผู้ปกครองยังเห็นฉบับเดิม */
+  changed: boolean;
+}
+
+export interface AlevelSendState {
+  studentLink: AlevelParentLink | null;
+  parentLink: AlevelParentLink | null;
+  readyRound: number | null;
+  rounds: AlevelRoundState[];
+}
 
 export const PARENT_TOKEN = /^[0-9a-f]{64}$/;
 
@@ -93,4 +126,20 @@ export interface AlevelApi {
   linkRevoke(learnerId: string): Promise<void>;
   /** เปิดรายงานด้วยรหัสในลิงก์ — ไม่ต้องล็อกอิน */
   parentReport(token: string): Promise<AlevelParentReport>;
+  // ---- เฟส 5 ขั้นส่งรายงาน: นักเรียนเห็นก่อน → ครูยืนยันทุกรอบ → ผู้ปกครองเห็นฉบับที่ยืนยัน (ระบบไม่ส่งข้อความให้ใคร) ----
+  sendState(learnerId: string): Promise<AlevelSendState>;
+  studentLinkCreate(learnerId: string): Promise<AlevelParentLink>;
+  studentLinkRevoke(learnerId: string): Promise<void>;
+  /** ครูบันทึกว่านักเรียนดูรายงานรอบนี้กับครูแล้ว */
+  markSeen(learnerId: string, round: number): Promise<void>;
+  /** ครูยืนยันส่งรอบนี้ให้ผู้ปกครอง (ต้องสอบครบและนักเรียนเห็นแล้ว) · กดซ้ำ = ยืนยันฉบับล่าสุด */
+  release(learnerId: string, round: number): Promise<void>;
+  unrelease(learnerId: string, round: number): Promise<void>;
+  /** เปิดด้วยลิงก์นักเรียน — ไม่ต้องล็อกอิน */
+  studentReport(token: string): Promise<AlevelStudentReport>;
+  studentAck(token: string, round: number): Promise<string>;
 }
+
+/** แอปที่หน้าส่งรายงาน/หน้านักเรียน/หน้าผู้ปกครองใช้ (ส่งตัวจำลองเข้าไปในหน้าตัวอย่างได้) */
+export type AlevelSendApi = Pick<AlevelApi, 'linkCreate' | 'linkRevoke' | 'parentReport' | 'sendState' | 'studentLinkCreate'
+  | 'studentLinkRevoke' | 'markSeen' | 'release' | 'unrelease' | 'studentReport' | 'studentAck'>;

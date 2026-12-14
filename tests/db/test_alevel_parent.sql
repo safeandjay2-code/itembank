@@ -90,7 +90,11 @@ select pg_temp.fails($q$select public.alevel_parent_report(repeat('0', 64))$q$, 
 select pg_temp.fails($q$select public.alevel_parent_report(null)$q$, 'ไม่ถูกต้อง', 'ไม่มีรหัสถูกปฏิเสธ');
 
 -- ---------- ค) เนื้อหาที่ส่งออก ----------
-insert into t values ('json', public.alevel_parent_report((select v from t where k = 'tok1'))::text);
+-- ตั้งแต่ 0020 ผู้ปกครองเห็นเฉพาะฉบับที่ครูยืนยัน (ทดสอบใน test_alevel_send.sql) — ตรวจเนื้อหาจากตัวสร้างข้อมูลรายงานแทน
+reset role;
+insert into t values ('json', (public.alevel_report_payload((select v from t where k = 'p1')::uuid, 5)
+  || (public.alevel_parent_report((select v from t where k = 'tok1')) - 'sets' - 'items' - 'results'))::text);
+set role anon;
 select pg_temp.ok((select v::jsonb -> 'sets' from t where k = 'json') @> '[{"set_no":1},{"set_no":5}]'
   and not ((select v::jsonb -> 'sets' from t where k = 'json') @> '[{"set_no":6}]')
   and not ((select v::jsonb -> 'results' from t where k = 'json') @> '[{"set_no":6}]')
@@ -102,6 +106,8 @@ select pg_temp.ok((select v::jsonb -> 'results' -> 0 -> 'answered' from t where 
   and (select v::jsonb -> 'results' -> 0 -> 'error_groups' from t where k = 'json') = '["Y1",null]'::jsonb
   and (select (v::jsonb -> 'results' -> 1 ->> 'score')::numeric from t where k = 'json') = 3,
   'ผลรายข้อ: ตอบ/ไม่ตอบ ถูก/ผิด กลุ่มของความผิดพลาด คะแนน');
+select pg_temp.ok(jsonb_array_length(public.alevel_parent_report((select v from t where k = 'tok1')) -> 'results') = 0,
+  'ครูยังไม่ยืนยัน: ลิงก์ผู้ปกครองยังไม่มีผลใด ๆ');
 select pg_temp.ok((select v from t where k = 'json') not like '%"answer"%'
   and (select v from t where k = 'json') not like '%"answers"%'
   and (select v from t where k = 'json') not like '%"dist"%'

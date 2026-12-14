@@ -29,6 +29,9 @@ import { OnetRoomsPage } from './modules/onet/OnetRoomsPage';
 import { OnetScanPage } from './modules/onet/OnetScanPage';
 import { OnetReportPage } from './modules/onet/OnetReportPage';
 import { OnetAdminPage } from './modules/onet/OnetAdminPage';
+import { AlevelHomePage, AlevelSheetsPage } from './modules/alevel/AlevelHomePage';
+import { AlevelScanPage } from './modules/alevel/AlevelScanPage';
+import { AlevelReportPage } from './modules/alevel/AlevelReportPage';
 import { useRoute, type Route } from './ui/router';
 
 // เมนูของระบบ — โมดูลที่ยังไม่สร้างแสดงเป็น "เร็ว ๆ นี้" พร้อมเฟส (เพิ่มหน้าใหม่ได้ที่นี่ที่เดียว)
@@ -44,6 +47,7 @@ const NAV: Array<{ path?: string; match?: string; label: string; phase?: number;
   { path: '/health', label: 'สุขภาพคลัง', bankAdmin: true },
   { path: '/onet', match: '/onet', label: 'ห้อง O-NET' },
   { path: '/onet/admin', label: 'ผู้ดูแล O-NET', bankAdmin: true },
+  { path: '/alevel', match: '/alevel', label: 'ห้อง A-Level', bankAdmin: true },
 ];
 
 /** เมนูของบัญชี onet (ครูที่สมัครเองด้วย Gmail) — เห็นเฉพาะห้อง O-NET (SPEC-ONET §3.1) */
@@ -53,6 +57,19 @@ const NAV_ONET: Array<{ path: string; label: string }> = [
 ];
 
 /** หน้าในห้อง O-NET (null = ไม่ใช่เส้นทาง O-NET) */
+/** ห้อง A-Level (ติวรายคน) — เฉพาะผู้ดูแล */
+function alevelPage(route: Route, isBankAdmin: boolean) {
+  const path = route.path;
+  if (!isBankAdmin) return <div className="card">ห้อง A-Level สำหรับผู้ดูแลระบบเท่านั้น</div>;
+  let m: RegExpExecArray | null;
+  if (path === '/alevel') return <AlevelHomePage />;
+  if (path === '/alevel/scan') return <AlevelScanPage route={route} />;
+  if (path === '/alevel/sheets') return <AlevelSheetsPage code={null} />;
+  if ((m = /^\/alevel\/sheets\/(S\d{2})$/.exec(path))) return <AlevelSheetsPage key={m[1]} code={m[1]} />;
+  if ((m = /^\/alevel\/learners\/([^/]+)$/.exec(path))) return <AlevelReportPage key={m[1]} id={m[1]} />;
+  return null;
+}
+
 function onetPage(route: Route, profile: Profile | null, email: string | null, isBankAdmin: boolean) {
   const path = route.path;
   let m: RegExpExecArray | null;
@@ -147,6 +164,8 @@ export function App() {
     if (closeMatch) return <ClosePage key={closeMatch[1]} id={closeMatch[1]} />;
     if (printMatch) return <PrintPage key={printMatch[1]} id={printMatch[1]} route={route} />;
     if (path === '/dev/print-sample' && repo.mode === 'memory') return <PrintPage id={null} route={route} />;
+    const alevel = path.startsWith('/alevel') ? alevelPage(route, isBankAdmin) : null;
+    if (alevel) return alevel;
     const onet = path.startsWith('/onet') ? onetPage(route, profile, auth!.email, isBankAdmin) : null;
     if (onet) return onet;
     if (examMatch) return <ExamDetailPage key={examMatch[1]} id={examMatch[1]} route={route} canOpenItems={isBankAdmin} />;

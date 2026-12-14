@@ -1,5 +1,5 @@
 // ตัวเรียกเครื่องอ่าน: ส่งภาพให้ Web Worker (ถ้าใช้ไม่ได้ ประมวลผลบนเธรดหลักแทน)
-import type { OnetReadResult, ReadResult } from './omr';
+import type { AlevelReadResult, OnetReadResult, ReadResult } from './omr';
 import { handleReadRequest, type ReadRequest, type ReadResponse } from './readCore';
 
 export class SheetReader {
@@ -55,4 +55,10 @@ export class SheetReader {
 export async function readOnet(reader: SheetReader, img: ImageData, mode: 'onet-camera' | 'onet-upload', frame = 0): Promise<{ result: OnetReadResult | null; ms: number }> {
   const r = await reader.readRaw(img, mode, frame);
   return { result: r?.onet?.[0] ?? null, ms: r?.ms ?? 0 };
+}
+
+/** อ่านกระดาษ A-Level (AL1) ผ่าน SheetReader เดิม (worker เดียวกัน) */
+export async function readAlevel(reader: SheetReader, img: ImageData, mode: 'alevel-camera' | 'alevel-upload', frame = 0): Promise<{ result: AlevelReadResult | null; ms: number }> {
+  const r = await reader.readRaw(img, mode, frame);
+  return { result: r?.alevel?.[0] ?? null, ms: r?.ms ?? 0 };
 }

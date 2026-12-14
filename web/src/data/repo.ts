@@ -8,6 +8,7 @@ import type {
 } from '../core/types';
 import type { BankHealth, CalibrationRun, ItemCalibrationInfo } from '../modules/calibration/calibrate';
 import type { OnetApi } from '../modules/onet/types';
+import type { AlevelApi } from '../modules/alevel/types';
 
 export interface AuthState {
   signedIn: boolean;
@@ -18,6 +19,8 @@ export interface Repo {
   readonly mode: 'supabase' | 'memory';
   /** ห้อง O-NET (SPEC-ONET) — RPC onet_* + ไฟล์ชุดติว */
   readonly onet: OnetApi;
+  /** ห้อง A-Level (ติวรายคน · เฉพาะผู้ดูแล) — RPC alevel_* (migration 0018) */
+  readonly alevel: AlevelApi;
   getAuth(): Promise<AuthState>;
   onAuthChange(cb: (s: AuthState) => void): () => void;
   signIn(email: string, password: string): Promise<void>;

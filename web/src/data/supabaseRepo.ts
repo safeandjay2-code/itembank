@@ -7,6 +7,7 @@ import type {
   GbColumn, GbColumnKind, ExamLink, GbOverrideReason, GbSheet,
 } from '../core/types';
 import { SupabaseOnet } from './onetSupabase';
+import { SupabaseAlevel } from './alevelSupabase';
 import { toDbPayload } from '../modules/assembly/payload';
 import type { BankHealth, CalibrationRun, ItemCalibrationInfo } from '../modules/calibration/calibrate';
 import { toBankHealth, toCalibrationRun, toItemCalibrationInfo } from '../modules/calibration/fromDb';
@@ -20,10 +21,12 @@ export class SupabaseRepo implements Repo {
   readonly mode = 'supabase' as const;
   private sb: SupabaseClient;
   readonly onet: SupabaseOnet;
+  readonly alevel: SupabaseAlevel;
 
   constructor(url: string, anonKey: string) {
     this.sb = createClient(url, anonKey, { auth: { flowType: 'pkce', detectSessionInUrl: true } });
     this.onet = new SupabaseOnet(this.sb);
+    this.alevel = new SupabaseAlevel(this.sb);
   }
 
   async getAuth(): Promise<AuthState> {

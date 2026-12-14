@@ -13,6 +13,7 @@ import type {
   GbAttempt, GbOverrideReason, GbRetakeChoice, GbSheet,
 } from '../core/types';
 import { MemoryOnet, ONET_DEMO_EMAIL, type DemoUser } from './onetMemory';
+import { MemoryAlevel } from './alevelMemory';
 import { GRADEBOOK_DEFAULT_SETTINGS, effectiveSettings, gradebookDefaults } from '../modules/gradebook/plan';
 import { computeSheet } from '../modules/gradebook/sheet';
 import { analysisConfigFromSettings, analyze } from '../modules/analysis/analyze';
@@ -95,6 +96,10 @@ export class MemoryRepo implements Repo {
     { id: 'onet-demo', email: ONET_DEMO_EMAIL, displayName: 'ครูสาธิต O-NET', schoolName: 'โรงเรียนสาธิต', role: 'onet', createdAt: '2026-11-20T00:00:00Z' },
   ];
   readonly onet = new MemoryOnet(this.demoUsers, () => this.demoUsers.find((u) => this.auth.signedIn && u.email === this.auth.email) ?? null);
+  readonly alevel = new MemoryAlevel(() => {
+    const u = this.demoUsers.find((x) => this.auth.signedIn && x.email === this.auth.email);
+    return u?.role === 'owner';
+  });
 
   /** samplePerCell = จำนวนข้อหุ่นต่อช่อง (ตัวชี้วัด × ระดับ) — เหมือน seed S900 */
   constructor(samplePerCell = 2) {

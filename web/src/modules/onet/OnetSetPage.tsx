@@ -115,7 +115,7 @@ export function OnetSlidesPage({ code }: { code: string }) {
   );
 }
 
-const FONT_CSS = [[thai400, 400, 'U+0E01-0E5B, U+200C-200D, U+25CC'], [thai700, 700, 'U+0E01-0E5B, U+200C-200D, U+25CC'],
+export const FONT_CSS = [[thai400, 400, 'U+0E01-0E5B, U+200C-200D, U+25CC'], [thai700, 700, 'U+0E01-0E5B, U+200C-200D, U+25CC'],
   [latin400, 400, 'U+0000-00FF, U+2000-206F, U+2190-22FF, U+2460-24FF'], [latin700, 700, 'U+0000-00FF, U+2000-206F, U+2190-22FF, U+2460-24FF']]
   .map(([src, w, range]) => `@font-face{font-family:'OnetSarabun';src:url(${src}) format('woff2');font-weight:${w};unicode-range:${range};}`)
   .join('') + `.sheet-print svg, .sheet-print svg text { font-family: 'OnetSarabun', sans-serif !important; }`;

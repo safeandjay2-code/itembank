@@ -8,7 +8,7 @@ import { CARD_LABEL, DEFAULT_RULES, type ItemOutcome, type ItemSkillMap, type Sk
 import { analyzeLearner } from '../../../src/modules/alevel/analyze';
 import { buildTeacherView } from '../../../src/modules/alevel/teacherView';
 import { buildParentView } from '../../../src/modules/alevel/parentView';
-import { ParentReportView } from '../../../src/modules/alevel/ParentReportPage';
+import { ParentReportView } from '../../../src/modules/alevel/ParentReportView';
 import { MemoryAlevel } from '../../../src/data/alevelMemory';
 import type { AlevelReportData } from '../../../src/modules/alevel/types';
 

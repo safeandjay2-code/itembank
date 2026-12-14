@@ -46,6 +46,13 @@ jobs:
       - name: ทดสอบหน้าเว็บ (โหมดสาธิต)
         working-directory: web
         run: npm run test:e2e
+      - name: เก็บภาพ/บันทึกของการทดสอบที่ไม่ผ่าน (ชั่วคราว)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: web/test-results
+          retention-days: 3
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main'

@@ -5,7 +5,8 @@ import type {
   AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelReportData, AlevelSetSummary, AlevelSubmitInput, AlevelSubmitResult,
 } from '../modules/alevel/types';
 
-export const toRules = (r: any): CardRules => ({ ...DEFAULT_RULES, ...(r ?? {}), cum14: r?.cum14 === undefined ? DEFAULT_RULES.cum14 : !!r.cum14 });
+export const toRules = (r: any): CardRules => ({ ...DEFAULT_RULES, ...(r ?? {}), cum14: r?.cum14 === undefined ? DEFAULT_RULES.cum14 : !!r.cum14,
+  combined: r?.combined === undefined ? DEFAULT_RULES.combined : !!r.combined });
 const toErr = (e: any): AlevelItemError | null => (e ? { errorId: e.error_id, label: e.label ?? null, group: e.group ?? null } : null);
 const toSet = (s: any): AlevelSetSummary => ({ code: s.code, setNo: s.set_no, title: s.title, bubbleCode: s.bubble_code,
   itemCount: +s.item_count, maxScore: +s.max_score });

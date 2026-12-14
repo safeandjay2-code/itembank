@@ -30,11 +30,20 @@ describe('ระดับการ์ด (ข้อมูลสมมุติ)'
     expect(r.groups.X1.gain).toBe(10);
     expect(recoverable(r)).toBe(10);
   });
-  test('ผ่านทั้งสองชุดแต่เลือกตัวลวงของกลุ่ม → อยู่ระหว่างติดตาม', () => {
+  test('ตัดสินผ่านจากร้อยละรวมสองชุด (ครูตัดสิน 14 ธ.ค.) · ผ่านแต่เลือกตัวลวงของกลุ่ม → อยู่ระหว่างติดตาม', () => {
     const ok = (n: number) => n !== 2;
-    const r = computeCards(G, I, [...all(1, () => true), ...all(2, ok, () => 'X2')]);
-    expect(r.groups.X1.a).toBe('yellow'); // ชุด 2 ทำได้ 1/2 ไม่ผ่าน
-    expect(r.groups.X2.a).toBe('yellow'); // ผ่านทั้งสองชุดแต่เลือกตัวลวงของ X2 1 ครั้ง
+    const outs = [...all(1, () => true), ...all(2, ok, () => 'X2')];
+    const r = computeCards(G, I, outs);
+    expect(r.groups.X1.a).toBe('green'); // ชุด 1 ได้ 2/2 ชุด 2 ได้ 1/2 รวม 3/4 = 75% ผ่าน
+    expect(r.groups.X2.a).toBe('yellow'); // ผ่านแต่เลือกตัวลวงของ X2 1 ครั้ง
+    const perSet = computeCards(G, I, outs, { ...DEFAULT_RULES, combined: false });
+    expect(perSet.groups.X1.a).toBe('yellow'); // สูตรเดิม: ชุด 2 ได้ 50% ไม่ผ่านชุดนั้น
+  });
+  test('ร้อยละรวมต่ำกว่า 70% → ไม่ผ่าน แม้ผ่านชุดใดชุดหนึ่ง', () => {
+    const r = computeCards(G, I, [...all(1, () => true), ...all(2, (n) => n > 2)]); // X1: 2/2 + 0/2 = 50%
+    expect(r.groups.X1.a).toBe('red');
+    const perSet = computeCards(G, I, [...all(1, () => true), ...all(2, (n) => n > 2)], { ...DEFAULT_RULES, combined: false });
+    expect(perSet.groups.X1.a).toBe('yellow');
   });
   test('รอบ 8B: จาก ผ่านเกณฑ์ ลดต่ำสุดถึง อยู่ระหว่างติดตาม', () => {
     const r = computeCards(G, I, [...all(1, () => true), ...all(2, () => true), ...all(3, () => false), ...all(4, () => false)]);
@@ -54,7 +63,7 @@ const PRIV = process.env.ALEVEL_PRIVATE ? `${process.env.ALEVEL_PRIVATE}/cards_g
 describe.skipIf(!PRIV || !existsSync(PRIV))('ตรงกับเครื่องคำนวณอ้างอิงของชีต', () => {
   const data = PRIV && existsSync(PRIV) ? JSON.parse(readFileSync(PRIV, 'utf8')) : { cases: [] };
   for (const c of data.cases) test(c.name, () => {
-    const r = computeCards(data.groups, data.items, c.outcomes, { ...DEFAULT_RULES, cum14: c.cum14 });
+    const r = computeCards(data.groups, data.items, c.outcomes, { ...DEFAULT_RULES, cum14: c.cum14, combined: false });
     for (const [g, e] of Object.entries<any>(c.expected)) {
       const got = r.groups[g];
       expect({ g, a: got.a, b: got.b, current: got.current, gain: got.gain, rank: got.rank ?? null })

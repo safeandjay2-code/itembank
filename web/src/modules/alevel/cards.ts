@@ -1,5 +1,5 @@
 // ระดับการ์ดทักษะ A-Level (ข้อ 8 ของสเปก) — พอร์ตจากเครื่องคำนวณอ้างอิงที่ตรงกับสูตรในชีต "A-Level คู่ขนาน – ข้อมูลระบบ"
-//   รอบ 8A: ชุด 1–2 ตั้งระดับ · รอบ 8B: ชุด 3–4 ปรับ (จาก 🟢 ลดต่ำสุดถึง 🟡 · ⚪ คงระดับเดิม) · ชุด 5 รายงานอย่างเดียว · ชุด 6 สำรอง
+//   ผ่าน/ไม่ผ่าน = ร้อยละรวมของสองชุดในรอบ (combined) · รอบ 8A: ชุด 1–2 ตั้งระดับ · รอบ 8B: ชุด 3–4 ปรับ (จาก 🟢 ลดต่ำสุดถึง 🟡 · ⚪ คงระดับเดิม) · ชุด 5 รายงานอย่างเดียว · ชุด 6 สำรอง
 //   ไม่มีเฉลยในไฟล์นี้: รับผลรายข้อ (ตอบแล้ว/ถูก/รหัสความผิดพลาด) ที่เซิร์ฟเวอร์ตรวจมาแล้ว
 export type CardLevel = 'red' | 'orange' | 'yellow' | 'green' | 'white';
 
@@ -20,9 +20,12 @@ export interface CardRules {
   dhGreen: number;    // B8 เลือกตัวลวงได้ไม่เกินกี่ครั้งยังเป็น 🟢
   countPrereq: number; // B9 นับทักษะประกอบ (1/0)
   cum14: boolean;     // B10 กลุ่มที่ตั้งต้นเป็น ⚪ ให้ประเมินรอบ 8B จากชุด 1–4 รวมกัน
+  /** ตัดสินผ่านจากร้อยละรวมของชุดในรอบเดียวกัน (ชุด 1–2 หรือ 3–4) — ครูวรวุฒิตัดสิน 14 ธ.ค. 2569
+   *  เพราะสองชุดทำต่อกันโดยไม่มีการสอนคั่น จึงเป็นการวัดครั้งเดียว · false = ต้องผ่านทีละชุด (สูตรเดิมในชีต) */
+  combined: boolean;
 }
 /** ค่าที่ครูวรวุฒิเลือก (CardRules ในชีต 14 ธ.ค. 2569) */
-export const DEFAULT_RULES: CardRules = { passRate: 0.7, highWeight: 6, minN: 3, dhYellow: 2, dhGreen: 0, countPrereq: 1, cum14: true };
+export const DEFAULT_RULES: CardRules = { passRate: 0.7, highWeight: 6, minN: 3, dhYellow: 2, dhGreen: 0, countPrereq: 1, cum14: true, combined: true };
 
 export interface SkillGroup { code: string; name: string; strand: string; weight: number }
 export interface ItemSkillMap { setNo: number; itemNo: number; points: number; groups: Array<{ code: string; main: boolean }> }
@@ -77,8 +80,10 @@ export function computeCards(groups: SkillGroup[], items: ItemSkillMap[], outcom
     const d = dh(g, sets);
     const m = N ? C / N : null;
     if (N < th.minN) return ['white', m];
-    if (res.every((x) => x !== true)) return [(weight.get(g) ?? 0) >= th.highWeight ? 'red' : 'orange', m];
-    if (res.every((x) => x !== false) && d < th.dhYellow && d <= th.dhGreen) return ['green', m];
+    const fail = th.combined ? C / N < th.passRate : res.every((x) => x !== true);
+    const pass = th.combined ? !fail : res.every((x) => x !== false);
+    if (fail) return [(weight.get(g) ?? 0) >= th.highWeight ? 'red' : 'orange', m];
+    if (pass && d < th.dhYellow && d <= th.dhGreen) return ['green', m];
     return ['yellow', m];
   };
 

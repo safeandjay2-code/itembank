@@ -3,7 +3,7 @@
 import { DEFAULT_RULES, type SkillGroup } from '../modules/alevel/cards';
 import type {
   AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelRoundState, AlevelSendState, AlevelStudentReport, AlevelResult, AlevelSetSummary, AlevelSubmitInput,
-  AlevelSubmitResult,
+  AlevelSubmitResult, AlevelItemSteps, StepMark,
 } from '../modules/alevel/types';
 import { PARENT_TOKEN, REPORT_ROUNDS, roundMaxSet } from '../modules/alevel/types';
 
@@ -55,6 +55,11 @@ function errorOf(it: DemoItem, a: string | null): AlevelItemError | null {
   return id ? { errorId: id, label: DEMO_ERRORS[id]?.label ?? null, group: DEMO_ERRORS[id]?.group ?? null } : null;
 }
 
+/** ขั้นสาธิต: 3 ขั้นต่อข้อ (ข้อความสมมติ) เฉพาะชุด 1–4 */
+const demoSteps = (setNo: number): AlevelItemSteps[] => (setNo > 4 ? [] : demoItems(setNo).map((it) => ({ setNo, itemNo: it.itemNo,
+  steps: ['อ่านโจทย์และตั้งต้นให้ถูก', 'ใช้ทักษะหลักของข้อนี้', 'คำนวณหาคำตอบ'].map((t, i) => ({ label: `${t} (สาธิต)`,
+    group: (it.groups[i === 1 ? 0 : it.groups.length - 1]).code })) })));
+
 interface MemRound { seenAt: string | null; seenVia: 'link' | 'teacher' | null; releasedAt: string | null; payload: AlevelReportData | null; dataAt: string | null }
 const newToken = () => {
   const b = new Uint8Array(32);
@@ -75,9 +80,12 @@ export class MemoryAlevel implements AlevelApi {
   private links = new Map<string, AlevelParentLink>(); // learner → ลิงก์ผู้ปกครอง
   private studentLinks = new Map<string, AlevelParentLink>(); // learner → ลิงก์นักเรียน
   private rounds = new Map<string, MemRound>(); // `${learner}|${round}`
+  private stepMarks = new Map<string, { marks: StepMark[][]; doneAt: string | null; updatedAt: string }>(); // `${learner}|${set}`
   private seq = 0;
 
-  constructor(private isAdmin: () => boolean) {}
+  constructor(private isAdmin: () => boolean, private withSteps = true) {}
+
+  private stepsOf(setNo: number) { return this.withSteps ? demoSteps(setNo) : []; }
 
   private need() { if (!this.isAdmin()) throw new Error('ห้อง A-Level ใช้ได้เฉพาะผู้ดูแลระบบ'); }
   private learner(id: string) {
@@ -122,7 +130,7 @@ export class MemoryAlevel implements AlevelApi {
     this.links.delete(id);
     this.studentLinks.delete(id);
     for (const k of [...this.rounds.keys()]) if (k.startsWith(`${id}|`)) this.rounds.delete(k);
-    for (const k of [...this.results.keys()]) if (k.startsWith(`${id}|`)) this.results.delete(k);
+    for (const k of [...this.results.keys()]) if (k.startsWith(`${id}|`)) { this.results.delete(k); this.stepMarks.delete(k); }
   }
 
   async submit(i: AlevelSubmitInput): Promise<AlevelSubmitResult> {
@@ -146,6 +154,27 @@ export class MemoryAlevel implements AlevelApi {
   async resultDelete(learnerId: string, setCode: string) {
     this.learner(learnerId);
     if (!this.results.delete(`${learnerId}|${setCode}`)) throw new Error('ไม่พบผลของชุดนี้');
+    this.stepMarks.delete(`${learnerId}|${setCode}`);
+  }
+
+  // ---------- วิเคราะห์รายขั้น (เหมือน migration 0021) ----------
+  private marksOf(id: string, maxSet: number, doneOnly: boolean) {
+    return this.sets.filter((s) => s.setNo <= maxSet).flatMap((s) => {
+      const m = this.stepMarks.get(`${id}|${s.code}`);
+      return m && (m.doneAt || !doneOnly) ? [{ setNo: s.setNo, marks: structuredClone(m.marks), doneAt: m.doneAt }] : [];
+    });
+  }
+  async stepsSave(learnerId: string, setCode: string, marks: StepMark[][], done: boolean) {
+    this.learner(learnerId);
+    const s = this.sets.find((x) => x.code === setCode);
+    if (!s || !this.results.has(`${learnerId}|${setCode}`)) throw new Error('ต้องสแกนกระดาษคำตอบของชุดนี้ก่อน');
+    const st = this.stepsOf(s.setNo);
+    if (!st.length) throw new Error('ชุดนี้ยังไม่มีรายการขั้นให้วิเคราะห์');
+    if (marks.length !== s.items.length) throw new Error(`ผลรายขั้นไม่ตรงกับจำนวนข้อ (${s.items.length} ข้อ)`);
+    if (marks.some((m, i) => m.length !== st[i].steps.length)) throw new Error('จำนวนขั้นไม่ตรงกับที่กำหนดไว้');
+    if (done && marks.every((m) => m.every((x) => x == null))) throw new Error('ยังไม่ได้ติ๊กขั้นใดเลย');
+    const at = nowIso();
+    this.stepMarks.set(`${learnerId}|${setCode}`, { marks: structuredClone(marks), doneAt: done ? at : null, updatedAt: at });
   }
 
   async report(learnerId: string): Promise<AlevelReportData> {
@@ -156,6 +185,7 @@ export class MemoryAlevel implements AlevelApi {
       items: this.sets.flatMap((s) => s.items.map((it) => ({ setCode: s.code, setNo: s.setNo, itemNo: it.itemNo, kind: it.kind,
         points: it.points, groups: it.groups.map((g) => ({ ...g })) }))),
       results: [...this.results.entries()].filter(([k]) => k.startsWith(`${learnerId}|`)).map(([, r]) => r).sort((a, b) => a.setNo - b.setNo),
+      steps: this.sets.flatMap((s) => this.stepsOf(s.setNo)), marks: this.marksOf(learnerId, 9, false),
     };
   }
 
@@ -173,13 +203,15 @@ export class MemoryAlevel implements AlevelApi {
     return [...this.results.entries()].filter(([k]) => k.startsWith(`${id}|`)).map(([, r]) => r);
   }
   private readyRound(id: string): number | null {
-    const have = new Set(this.resultsOf(id).map((r) => r.setNo));
+    // ชุดที่มีขั้นกำหนดไว้ ต้องวิเคราะห์ครบก่อนจึงพร้อมรายงาน
+    const have = new Set(this.resultsOf(id).filter((r) => !this.stepsOf(r.setNo).length || this.stepMarks.get(`${id}|${r.setCode}`)?.doneAt).map((r) => r.setNo));
     let ready: number | null = null;
     for (const r of [1, 2, 3]) if (Array.from({ length: roundMaxSet(r) }, (_, i) => i + 1).every((n) => have.has(n))) ready = r;
     return ready;
   }
   private dataAt(id: string, maxSet: number) {
-    const ts = this.resultsOf(id).filter((r) => r.setNo <= maxSet).map((r) => r.scannedAt).sort();
+    const ts = this.resultsOf(id).filter((r) => r.setNo <= maxSet)
+      .flatMap((r) => [r.scannedAt, this.stepMarks.get(`${id}|${r.setCode}`)?.updatedAt ?? r.scannedAt]).sort();
     return ts.length ? ts[ts.length - 1] : null;
   }
   /** ข้อมูลที่ออกนอกระบบ: ชุด/ข้อ 1–5 · ผลชุด 1..maxSet · ไม่มีคำตอบจริง/รหัสความผิดพลาด/ชื่อความผิดพลาด */
@@ -194,6 +226,7 @@ export class MemoryAlevel implements AlevelApi {
         .sort((a, b) => a.setNo - b.setNo).map((r) => ({ setCode: r.setCode, setNo: r.setNo, answers: r.answers.map((a) => (a == null ? null : '')),
           correct: [...r.correct], errors: r.errors.map((e) => (e?.group ? { errorId: '', label: null, group: e.group } : null)), score: r.score,
           bubbledSet: null, setMismatch: false, seatRead: null, remarks: [], scannedAt: r.scannedAt })),
+      steps: sets.flatMap((s) => this.stepsOf(s.setNo)), marks: this.marksOf(l.id, Math.min(maxSet, 5), true),
     };
   }
   private round(id: string, r: number) {

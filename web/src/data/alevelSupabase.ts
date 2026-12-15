@@ -2,7 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_RULES, type CardRules } from '../modules/alevel/cards';
 import type {
-  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelSendState, AlevelStudentReport, AlevelSetSummary, AlevelSubmitInput, AlevelSubmitResult,
+  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelSendState, AlevelStudentReport, AlevelSetSummary, AlevelSubmitInput, AlevelSubmitResult, StepMark,
 } from '../modules/alevel/types';
 import { PARENT_TOKEN } from '../modules/alevel/types';
 
@@ -12,6 +12,13 @@ const toErr = (e: any): AlevelItemError | null => (e ? { errorId: e.error_id, la
 const toSet = (s: any): AlevelSetSummary => ({ code: s.code, setNo: s.set_no, title: s.title, bubbleCode: s.bubble_code,
   itemCount: +s.item_count, maxScore: +s.max_score });
 const toGroups = (gs: any[]) => (gs ?? []).map((g) => ({ code: g.code, name: g.name, strand: g.strand, weight: +g.weight }));
+
+/** ขั้นรายข้อ + ผลที่ครูติ๊ก (ฐานข้อมูลก่อน migration 0021 ไม่ส่งมา = ว่าง ใช้กติกาเดิม) */
+const toSteps = (d: any, maxSet: number): Pick<AlevelReportData, 'steps' | 'marks'> => ({
+  steps: (d.steps ?? []).filter((x: any) => x.set_no <= maxSet).map((x: any) => ({ setNo: x.set_no, itemNo: x.item_no,
+    steps: (x.steps ?? []).map((s: any) => ({ label: s.label, group: s.group })) })),
+  marks: (d.marks ?? []).filter((x: any) => x.set_no <= maxSet).map((x: any) => ({ setNo: x.set_no, marks: x.marks ?? [], doneAt: x.done_at ?? null })),
+});
 
 export class SupabaseAlevel implements AlevelApi {
   constructor(private sb: SupabaseClient) {}
@@ -60,7 +67,11 @@ export class SupabaseAlevel implements AlevelApi {
       results: (d.results ?? []).map((r: any) => ({ setCode: r.set_code, setNo: r.set_no, answers: r.answers ?? [], correct: r.correct ?? [],
         errors: (r.errors ?? []).map(toErr), score: +r.score, bubbledSet: r.bubbled_set ?? null, setMismatch: !!r.set_mismatch,
         seatRead: r.seat_read ?? null, remarks: r.remarks ?? [], scannedAt: r.scanned_at })),
+      ...toSteps(d, 9),
     };
+  }
+  async stepsSave(learnerId: string, setCode: string, marks: StepMark[][], done: boolean) {
+    await this.rpc('alevel_steps_save', { p_learner: learnerId, p_set: setCode, p_marks: marks, p_done: done });
   }
 
   async linkGet(learnerId: string): Promise<AlevelParentLink | null> {
@@ -125,6 +136,7 @@ function toOutsideReport(d: any): AlevelParentReport {
         answers: (r.answered ?? []).map((a: boolean) => (a ? '' : null)), correct: r.correct ?? [],
         errors: (r.error_groups ?? []).map((g: string | null) => (g ? { errorId: '', label: null, group: g } : null)),
         score: +r.score, bubbledSet: null, setMismatch: false, seatRead: null, remarks: [], scannedAt: r.scanned_at })),
+      ...toSteps(d, 5),
     },
   };
 }

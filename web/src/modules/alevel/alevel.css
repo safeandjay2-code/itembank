@@ -60,3 +60,21 @@
 .al-dim td { color: var(--muted); }
 @media (max-width: 760px) { .al-hero { grid-template-columns: 1fr; } .al-tiles { grid-template-columns: repeat(3, 1fr); } }
 .al-link input { width: 100%; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; font-size: .9rem; font-family: monospace; }
+
+/* วิเคราะห์รายขั้น */
+.st-sets { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-filter { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; min-height: 44px; }
+.st-filter input { width: 20px; height: 20px; }
+.st-item { margin-bottom: 10px; }
+.st-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.st-head .btn { margin-left: auto; }
+.st-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
+.st-label { flex: 1 1 260px; }
+.st-choices { display: grid; grid-template-columns: repeat(3, minmax(84px, 1fr)); gap: 6px; }
+.st-btn { min-height: 44px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.st-btn.ok.on { background: #15803d; border-color: #15803d; color: #fff; }
+.st-btn.fix.on { background: #c2410c; border-color: #c2410c; color: #fff; }
+.st-btn.slip.on { background: #f2c230; border-color: #f2c230; color: #18233a; }
+.st-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+@media (max-width: 640px) { .st-choices { flex: 1 1 100%; } }

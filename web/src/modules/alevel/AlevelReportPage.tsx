@@ -5,6 +5,7 @@ import { repo } from '../../data';
 import { href } from '../../ui/router';
 import { Icon } from '../onet/Icon';
 import { answerText } from './analyze';
+import { StepsBox } from './StepsBox';
 import { scoreText } from './scanFlow';
 import { AlevelTeacherView } from './AlevelTeacherView';
 import { SendReportBox } from './sendFlow';
@@ -30,6 +31,8 @@ export function AlevelReportPage({ id }: { id: string }) {
         </div>
         <a className="btn icon-btn" href={href('/alevel/scan')}><Icon name="camera" /> สแกนเพิ่ม</a>
       </div>
+
+      <StepsBox data={data} />
 
       <AlevelTeacherView data={data} />
 

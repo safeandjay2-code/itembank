@@ -32,6 +32,9 @@ export interface ItemSkillMap { setNo: number; itemNo: number; points: number; g
 /** ผลรายข้อที่เซิร์ฟเวอร์ตรวจแล้ว · errorGroup = กลุ่มทักษะของรหัสความผิดพลาดที่ตัวลวงนั้นผูกอยู่ */
 export interface ItemOutcome { setNo: number; itemNo: number; answered: boolean; correct: boolean; errorGroup: string | null }
 
+/** ผลรายขั้นที่ครูติ๊กจากรอยทด (เฉพาะชุดที่วิเคราะห์ครบ) · null = ยังไม่รู้ ไม่นับว่าทำไม่ได้ */
+export interface StepOutcome { setNo: number; group: string; mark: 'ok' | 'fix' | 'slip' | null }
+
 export interface GroupCard {
   code: string;
   /** ระดับตั้งต้น (ชุด 1–2) */
@@ -50,7 +53,8 @@ export interface GroupCard {
 
 export interface CardResult { groups: Record<string, GroupCard>; scoreBySet: Record<number, number>; haveSet: Record<number, boolean> }
 
-export function computeCards(groups: SkillGroup[], items: ItemSkillMap[], outcomes: ItemOutcome[], th: CardRules = DEFAULT_RULES): CardResult {
+export function computeCards(groups: SkillGroup[], items: ItemSkillMap[], outcomes: ItemOutcome[], th: CardRules = DEFAULT_RULES, steps: StepOutcome[] = []): CardResult {
+  const bySteps = new Set(steps.map((s) => s.setNo));
   const key = (s: number, n: number) => `${s}:${n}`;
   const out = new Map(outcomes.map((o) => [key(o.setNo, o.itemNo), o]));
   const get = (s: number, n: number) => out.get(key(s, n)) ?? { setNo: s, itemNo: n, answered: false, correct: false, errorGroup: null };
@@ -58,6 +62,11 @@ export function computeCards(groups: SkillGroup[], items: ItemSkillMap[], outcom
 
   const stats = (g: string, s: number) => {
     let n = 0, c = 0;
+    // ชุดที่ครูวิเคราะห์รายขั้นครบ: นับจากขั้น (คำนวณพลาด = ใช้ทักษะเป็น แต่จะถูกนับเตือนที่ dh → อยู่ระหว่างติดตาม)
+    if (bySteps.has(s)) {
+      for (const x of steps) if (x.setNo === s && x.group === g && x.mark) { n++; if (x.mark !== 'fix') c++; }
+      return { n, c };
+    }
     for (const it of items) {
       if (it.setNo !== s) continue;
       const gg = it.groups.find((x) => x.code === g);
@@ -69,7 +78,8 @@ export function computeCards(groups: SkillGroup[], items: ItemSkillMap[], outcom
     }
     return { n, c };
   };
-  const dh = (g: string, sets: number[]) => outcomes.filter((o) => sets.includes(o.setNo) && o.errorGroup === g).length;
+  const dh = (g: string, sets: number[]) => outcomes.filter((o) => sets.includes(o.setNo) && !bySteps.has(o.setNo) && o.errorGroup === g).length
+    + steps.filter((x) => sets.includes(x.setNo) && x.group === g && x.mark === 'slip').length;
   const haveSet: Record<number, boolean> = {};
   for (let s = 1; s <= 6; s++) haveSet[s] = outcomes.some((o) => o.setNo === s && o.answered);
 

@@ -63,11 +63,17 @@ export function AlevelTeacherView({ data }: { data: AlevelReportData }) {
       ) : (
         <>
           <div className="al-hero">
-            <div className="card al-recover" data-testid="alevel-recoverable">
+            {v.steps ? (
+              <div className="card al-recover" data-testid="alevel-steps-total">
+                <div>ขั้นที่ทำได้ ชุดที่ {v.steps.sets.join('–')}</div>
+                <div className="al-huge">{v.steps.ok}<small>/{v.steps.total} ขั้น</small></div>
+                <div className="muted">ต้องทบทวน {v.steps.fix} · คำนวณพลาด {v.steps.slip} · ยังไม่รู้ {v.steps.unknown}</div>
+              </div>
+            ) : <div className="card al-recover" data-testid="alevel-recoverable">
               <div>คะแนนที่คาดว่าจะเรียกคืนได้</div>
               <div className="al-huge">≈ {v.recoverable} <small>คะแนน</small></div>
               <div className="muted">ผลรวม gain ของการ์ดระดับพัฒนาเร่งด่วน</div>
-            </div>
+            </div>}
             <div className="al-tiles" data-testid="alevel-counts">
               {LEVELS.map((l) => (
                 <button key={l} type="button" className={`card al-tile ${l}${filter === l ? ' on' : ''}`} aria-pressed={filter === l}
@@ -80,7 +86,7 @@ export function AlevelTeacherView({ data }: { data: AlevelReportData }) {
           </div>
 
           <section className="card" style={{ marginBottom: 12 }}>
-            <h3 style={{ marginTop: 0 }}>13 หัวข้อ เรียงตามความเร่งด่วน</h3>
+            <h3 style={{ marginTop: 0 }}>{v.topics.length} หัวข้อ เรียงตามความเร่งด่วน</h3>
             <p className="sub" style={{ marginTop: 0 }}>ระดับของหัวข้อ = การ์ดที่เร่งด่วนที่สุดในหัวข้อนั้น (ไม่นับการ์ดที่ยังรอประเมิน)</p>
             <div className="al-topics" data-testid="alevel-topics">
               {v.topics.map((t) => (

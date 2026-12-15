@@ -4,6 +4,7 @@
 import { CARD_LABEL, type CardLevel, type GroupCard } from './cards';
 import { URGENCY, type PendingReason } from './topics';
 import type { AlevelAnalysis } from './analyze';
+import { stepTotals, type StepTotals } from './steps';
 import type { AlevelReportData } from './types';
 
 export const LEVELS: CardLevel[] = ['red', 'orange', 'yellow', 'green', 'white'];
@@ -60,6 +61,8 @@ export interface TeacherView {
   cards: TeacherCardRow[];
   strands: string[];
   rounds: TeacherRound[];
+  /** ผลรวมขั้นของรอบล่าสุดที่วิเคราะห์รายขั้นครบ (null = ยังใช้ผลรายข้อจากการสแกน) */
+  steps: StepTotals | null;
   set5: { done: boolean; score: number | null; maxScore: number | null };
 }
 
@@ -106,7 +109,7 @@ export function buildTeacherView(d: AlevelReportData, an: AlevelAnalysis): Teach
 
   return {
     hasLevels, roundB, recoverable: an.recoverable, counts: countOf(g, codes), stage, topics, ranked, cards,
-    strands: [...new Set(d.groups.map((x) => x.strand))], rounds,
+    strands: [...new Set(d.groups.map((x) => x.strand))], rounds, steps: stepTotals(d, roundB ? [3, 4] : [1, 2]) ?? (roundB ? stepTotals(d, [1, 2]) : null),
     set5: { done: an.history.set5.done, score: an.history.set5.score, maxScore: set5?.maxScore ?? null },
   };
 }

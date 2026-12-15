@@ -69,3 +69,45 @@ test('ห้อง A-Level ไม่อยู่ในเมนูของบ�
     await expect(page.getByText('A-Level')).toHaveCount(0);
   }
 });
+
+test('ห้อง A-Level: วิเคราะห์รายขั้น → ระดับจากขั้น → รายงานนักเรียนมีเช็กลิสต์', async ({ page }) => {
+  await loginAs(page, 'demo@itembank.local');
+  page.on('dialog', (d) => d.accept());
+  await page.goto('/#/alevel');
+  await page.getByTestId('alevel-add').click();
+  await page.getByTestId('alevel-name').fill('นักเรียนรายขั้น');
+  await page.getByTestId('alevel-seat').fill('8');
+  await page.getByTestId('alevel-save').click();
+  await page.getByTestId('alevel-go-scan').click();
+  await page.getByRole('button', { name: 'อัปโหลดภาพ/PDF' }).click();
+  await page.getByTestId('alevel-upload-input').setInputFiles([photo(await sheet(page, 1), 1, 8, [2]), photo(await sheet(page, 2), 2, 8, [3])]);
+  await expect(page.getByTestId('alevel-upload-results')).toContainText('ชุดที่ 2 · นักเรียนรายขั้น', { timeout: 20_000 });
+  await page.getByRole('link', { name: 'ดูระดับการ์ดทักษะ ›' }).click();
+  for (const n of [1, 2]) {
+    await page.getByTestId('alevel-steps-box').getByRole('link', { name: `ชุดที่ ${n}` }).click();
+    const row = page.getByRole('group', { name: /^ข้อ 2 ขั้น 2 / });
+    await page.getByTestId('step-item-2').getByRole('button', { name: 'ทำได้ทุกขั้น' }).click();
+    await row.getByRole('button', { name: 'ไม่ได้' }).click();
+    await page.getByTestId('step-item-5').getByRole('button', { name: 'ทำได้ทุกขั้น' }).click();
+    await expect(page.getByTestId('step-state')).toContainText('บันทึกร่างแล้ว');
+    if (n === 1) { // ปิดแล้วเปิดใหม่ ร่างยังอยู่
+      await page.getByRole('link', { name: 'นักเรียนรายขั้น' }).click();
+      await page.getByRole('link', { name: 'ทำค้างไว้ 2 ข้อ' }).click();
+      await expect(row.getByRole('button', { name: 'ไม่ได้' })).toHaveAttribute('aria-pressed', 'true');
+    }
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/steps-${test.info().project.name}.png` });
+    await page.getByRole('button', { name: 'วิเคราะห์ครบแล้ว' }).click();
+    await expect(page.getByTestId('alevel-steps-box')).toContainText(`ชุดที่ ${n} · วิเคราะห์ครบแล้ว`);
+  }
+  await expect(page.getByTestId('alevel-steps-total')).toContainText('10/180 ขั้น');
+  await expect(page.getByTestId('alevel-near')).toContainText('ชุด 1 ข้อ 2');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/teacher-${test.info().project.name}.png`, fullPage: true });
+  await page.getByTestId('alevel-student-create').click();
+  const url = await page.getByLabel('ลิงก์นักเรียน').inputValue();
+  await page.evaluate((u) => { location.hash = u.slice(u.indexOf('#')); }, url);
+  await expect(page.getByTestId('parent-steps-ok')).toHaveText('10');
+  await page.getByRole('button', { name: /ดูเช็กลิสต์ ชุดที่ 1/ }).click();
+  await expect(page.getByTestId('parent-steps')).toContainText('ยังไม่ได้คะแนน');
+  await expect(page.getByText('เส้นทางทั้งคอร์ส')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/report-${test.info().project.name}.png`, fullPage: true });
+});

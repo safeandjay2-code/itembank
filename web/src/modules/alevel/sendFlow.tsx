@@ -140,7 +140,7 @@ export function SendReportBox({ api, learnerId, learnerName, urlFor, onOpen, onC
 
 function RoundRow({ r, busy, markSeen, release, unrelease }: { r: AlevelRoundState; busy: boolean; markSeen: () => void; release: () => void; unrelease: () => void }) {
   const state = !r.ready ? 'wait' : !r.seenAt ? 'seen' : !r.releasedAt ? 'confirm' : 'done';
-  const pill = { wait: 'ยังสอบไม่ครบ', seen: 'รอนักเรียนดู', confirm: 'รอครูยืนยัน', done: 'ยืนยันแล้ว' }[state];
+  const pill = { wait: 'ยังสอบหรือวิเคราะห์ไม่ครบ', seen: 'รอนักเรียนดู', confirm: 'รอครูยืนยัน', done: 'ยืนยันแล้ว' }[state];
   return (
     <div className={`sd-round ${state}`} data-testid={`alevel-round-${r.round}`}>
       <div className="sd-round-head"><b>รายงาน{ROUND_TITLE[r.round]}</b><span className={`sd-pill ${state}`}>{pill}</span></div>
@@ -157,7 +157,7 @@ function RoundRow({ r, busy, markSeen, release, unrelease }: { r: AlevelRoundSta
       )}
       {state === 'done' && (
         <>
-          {r.changed && <div className="sd-line warn-text">ผลสแกนของรอบนี้เปลี่ยนหลังยืนยัน ผู้ปกครองยังเห็นฉบับเดิม</div>}
+          {r.changed && <div className="sd-line warn-text">ผลของรอบนี้เปลี่ยนหลังยืนยัน ผู้ปกครองยังเห็นฉบับเดิม</div>}
           <div className="sd-actions">
             {r.changed && <button className="btn" disabled={busy} onClick={release}>ยืนยันฉบับล่าสุด</button>}
             <button className="btn ghost" disabled={busy} onClick={unrelease}>ยกเลิกการยืนยัน</button>

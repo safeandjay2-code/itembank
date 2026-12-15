@@ -127,7 +127,7 @@ describe('หน้าผู้ปกครอง (ข้อมูลสมม�
 describe('ลิงก์รายงานผู้ปกครอง (โหมดสาธิต)', () => {
   test('สร้าง เปิดโดยไม่ต้องเป็นผู้ดูแล ต่ออายุ ยกเลิก · ไม่มีชุด 6 และไม่มีคำตอบจริง', async () => {
     let admin = true;
-    const m = new MemoryAlevel(() => admin);
+    const m = new MemoryAlevel(() => admin, false);
     const id = await m.learnerSave(null, 'นักเรียนทดสอบ', 1, null);
     for (const n of [1, 2, 6]) await m.submit({ learnerId: id, setCode: `S0${n}`, answers: Array(30).fill('1'), bubbledSet: String(n), seatRead: 1, remarks: [] });
     expect(await m.linkGet(id)).toBeNull();

@@ -9,7 +9,7 @@ import { ROUND_TITLE, thaiDateTime } from '../../../src/modules/alevel/sendFlow'
 
 async function setup() {
   let admin = true;
-  const m = new MemoryAlevel(() => admin);
+  const m = new MemoryAlevel(() => admin, false);
   const id = await m.learnerSave(null, 'นักเรียนส่งรายงาน', 1, null);
   const scan = (n: number, ans = '1') => m.submit({ learnerId: id, setCode: `S0${n}`, answers: Array(30).fill(ans), bubbledSet: String(n), seatRead: 1, remarks: [], replace: true });
   return { m, id, scan, as: (a: boolean) => { admin = a; } };

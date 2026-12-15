@@ -31,6 +31,7 @@ import { OnetReportPage } from './modules/onet/OnetReportPage';
 import { OnetAdminPage } from './modules/onet/OnetAdminPage';
 import { AlevelHomePage, AlevelSheetsPage } from './modules/alevel/AlevelHomePage';
 import { AlevelScanPage } from './modules/alevel/AlevelScanPage';
+import { AlevelStepsPage } from './modules/alevel/AlevelStepsPage';
 import { AlevelReportPage } from './modules/alevel/AlevelReportPage';
 import { ParentReportPage, StudentReportPage } from './modules/alevel/ParentReportPage';
 import { useRoute, type Route } from './ui/router';
@@ -68,6 +69,7 @@ function alevelPage(route: Route, isBankAdmin: boolean) {
   if (path === '/alevel/scan') return <AlevelScanPage route={route} />;
   if (path === '/alevel/sheets') return <AlevelSheetsPage code={null} />;
   if ((m = /^\/alevel\/sheets\/(S\d{2})$/.exec(path))) return <AlevelSheetsPage key={m[1]} code={m[1]} />;
+  if ((m = /^\/alevel\/learners\/([^/]+)\/steps\/(S\d{2})$/.exec(path))) return <AlevelStepsPage key={m[1] + m[2]} id={m[1]} code={m[2]} />;
   if ((m = /^\/alevel\/learners\/([^/]+)$/.exec(path))) return <AlevelReportPage key={m[1]} id={m[1]} />;
   return null;
 }

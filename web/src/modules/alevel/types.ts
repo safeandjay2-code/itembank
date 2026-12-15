@@ -60,6 +60,12 @@ export interface AlevelResult {
 
 export interface AlevelItemInfo extends ItemSkillMap { setCode: string; kind: 'mcq5' | 'numeric' }
 
+/** ผลรายขั้น: ok ทำได้ · fix ไม่ได้ (ต้องทบทวน) · slip คำนวณพลาด · null ยังไม่รู้ */
+export type StepMark = 'ok' | 'fix' | 'slip' | null;
+export interface AlevelItemSteps { setNo: number; itemNo: number; steps: Array<{ label: string; group: string }> }
+/** marks[ข้อ-1][ขั้น-1] · doneAt = ครูกดว่าวิเคราะห์ครบแล้ว (null = ร่าง ยังไม่ใช้คิดระดับ) */
+export interface AlevelSetMarks { setNo: number; marks: StepMark[][]; doneAt: string | null }
+
 export interface AlevelReportData {
   learner: { id: string; name: string; seatNo: number | null; note: string | null };
   rules: CardRules;
@@ -67,6 +73,9 @@ export interface AlevelReportData {
   sets: AlevelSetSummary[];
   items: AlevelItemInfo[];
   results: AlevelResult[];
+  /** ขั้นที่ต้องทำได้รายข้อ (migration 0021) — ชุดที่ยังไม่มีขั้นจะไม่อยู่ในนี้ */
+  steps?: AlevelItemSteps[];
+  marks?: AlevelSetMarks[];
 }
 
 /** ลิงก์รายงานผู้ปกครองรายคน (เฟส 4) · ต่ออายุ = ได้รหัสใหม่และลิงก์เดิมใช้ไม่ได้ทันที */
@@ -120,6 +129,8 @@ export interface AlevelApi {
   submit(i: AlevelSubmitInput): Promise<AlevelSubmitResult>;
   resultDelete(learnerId: string, setCode: string): Promise<void>;
   report(learnerId: string): Promise<AlevelReportData>;
+  /** บันทึกผลรายขั้น · done = วิเคราะห์ชุดนี้ครบแล้ว (false = ร่าง) */
+  stepsSave(learnerId: string, setCode: string, marks: StepMark[][], done: boolean): Promise<void>;
   /** ลิงก์รายงานผู้ปกครองของผู้เรียน (null = ยังไม่สร้าง) — เฉพาะผู้ดูแล */
   linkGet(learnerId: string): Promise<AlevelParentLink | null>;
   linkCreate(learnerId: string): Promise<AlevelParentLink>;

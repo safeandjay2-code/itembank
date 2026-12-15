@@ -3,6 +3,7 @@
 //   ไม่แนะนำการ์ดปูพื้น · ไม่ใส่จำนวนคาบหรือตัวเลขที่ครูไม่ได้กำหนด · ไม่มีเฉลย/ตัวลวง (สาเหตุบอกได้แค่จำนวนครั้งที่เลือกตัวเลือกที่สะท้อนความคลาดเคลื่อน)
 import { analyzeLearner, outcomesOf } from './analyze';
 import { CARD_LABEL, type CardLevel } from './cards';
+import { doneSets, itemName, nearlyDone, stepItems, stepTotals, type StepItem, type StepTotals } from './steps';
 import { buildTeacherView, LEVELS, PENDING_TEXT } from './teacherView';
 
 /** ข้อความรอประเมินสำหรับผู้ปกครอง (ไม่ใช้คำภายในว่า "การ์ด") */
@@ -31,6 +32,17 @@ export interface ParentCard {
   /** ถูก/ตอบ รายชุดของรอบล่าสุด */
   perSet: Array<{ setNo: number; correct: number; answered: number }>;
   pendingText: string | null;
+  /** ผลรายขั้นของทักษะนี้ในรอบล่าสุด (null = รอบนี้ใช้ผลรายข้อ) · seen = ขั้นที่เห็นวิธีคิดแล้ว */
+  steps: { ok: number; slip: number; seen: number; fix: Array<{ label: string; at: string }> } | null;
+}
+
+/** ผลรายขั้นจากรอยทด — มีเมื่อครูวิเคราะห์ครบทั้งรอบ */
+export interface ParentSteps {
+  now: StepTotals;
+  /** รอบแรก (มีเมื่อรอบล่าสุดคือรอบวัดซ้ำ) */
+  first: StepTotals | null;
+  sets: Array<{ setNo: number; items: StepItem[] }>;
+  near: string[];
 }
 
 export interface ParentTopic { topic: string; level: CardLevel | null; label: string; recoverable: number; cards: ParentCard[]; pendingText: string | null }
@@ -61,6 +73,9 @@ export interface ParentView {
   roundSets: number[];
   plan: PlanStep[];
   timeline: TimelineStep[];
+  steps: ParentSteps | null;
+  /** มีผลรายขั้นแล้ว: ไม่แสดงคะแนนที่คาดว่าจะเรียกคืนได้ (ไม่สัญญาเรื่องคะแนน) */
+  stepMode: boolean;
 }
 
 const range = (s: number[]) => (s.length > 1 ? `${s[0]}–${s[s.length - 1]}` : String(s[0]));
@@ -68,12 +83,20 @@ const range = (s: number[]) => (s.length > 1 ? `${s[0]}–${s[s.length - 1]}` : 
 export function buildParentView(raw: AlevelReportData): ParentView {
   // กันไว้อีกชั้น: ชุดที่ 6 ไม่เข้าการคิดและไม่แสดงในหน้าผู้ปกครอง แม้ข้อมูลจะหลุดมา
   const d: AlevelReportData = { ...raw, sets: raw.sets.filter((s) => s.setNo <= 5), items: raw.items.filter((i) => i.setNo <= 5),
-    results: raw.results.filter((r) => r.setNo <= 5) };
+    results: raw.results.filter((r) => r.setNo <= 5), steps: raw.steps?.filter((s) => s.setNo <= 5), marks: raw.marks?.filter((m) => m.setNo <= 5) };
   const an = analyzeLearner(d);
   const tv = buildTeacherView(d, an);
   const outs = outcomesOf(d);
   const roundSets = tv.roundB ? [3, 4] : [1, 2];
   const set5Done = tv.set5.done;
+  const stepMode = doneSets(d).length > 0;
+  const now = tv.hasLevels ? stepTotals(d, roundSets) : null;
+  const roundItems = now ? stepItems(d, roundSets) : [];
+  const steps: ParentSteps | null = now && {
+    now, first: tv.roundB ? stepTotals(d, [1, 2]) : null,
+    sets: roundSets.map((s) => ({ setNo: s, items: roundItems.filter((i) => i.setNo === s) })),
+    near: nearlyDone(roundItems).map(itemName),
+  };
 
   const out = new Map(outs.map((o) => [`${o.setNo}:${o.itemNo}`, o]));
   const itemsOf = (code: string) => d.items.filter((i) => roundSets.includes(i.setNo) && i.groups.some((g) => g.code === code))
@@ -96,6 +119,11 @@ export function buildParentView(raw: AlevelReportData): ParentView {
         return { setNo: s, correct: xs.filter((i) => o(i)?.correct).length, answered: xs.filter((i) => o(i)?.answered).length };
       }),
       pendingText: pendingOf(c.pendingText),
+      steps: now && (() => {
+        const xs = roundItems.flatMap((i) => i.steps.filter((s) => s.group === c.code).map((s) => ({ ...s, at: itemName(i) })));
+        return { ok: xs.filter((x) => x.mark === 'ok').length, slip: xs.filter((x) => x.mark === 'slip').length, seen: xs.filter((x) => x.mark).length,
+          fix: xs.filter((x) => x.mark === 'fix').map(({ label, at }) => ({ label, at })) };
+      })(),
     };
   });
   const byCode = new Map(cards.map((c) => [c.code, c]));
@@ -118,7 +146,7 @@ export function buildParentView(raw: AlevelReportData): ParentView {
   const plan: PlanStep[] = [];
   if (tv.hasLevels) {
     if (red) plan.push({ tone: 'red', text: `พัฒนา ${red} ทักษะในระดับ${CARD_LABEL.red} ตามลำดับการพัฒนา` });
-    if (yellow) plan.push({ tone: 'yellow', text: `สอนเนื้อหาครบทุกบท พร้อมแทรกโจทย์ ${yellow} ทักษะที่${CARD_LABEL.yellow}` });
+    if (yellow) plan.push({ tone: 'yellow', text: `แทรกโจทย์ ${yellow} ทักษะที่${CARD_LABEL.yellow}ระหว่างการทบทวน` });
     if (orange) plan.push({ tone: 'orange', text: `พัฒนา ${orange} ทักษะในระดับ${CARD_LABEL.orange} เมื่อทักษะระดับ${CARD_LABEL.red}เรียบร้อยแล้ว` });
     plan.push({ tone: 'exam', text: !tv.roundB ? 'สอบชุดที่ 3–4 กลางคอร์ส เพื่อประเมินผลการพัฒนาและปรับระดับทักษะครั้งสุดท้าย'
       : !set5Done ? 'สอบชุดที่ 5 ทดสอบปิดท้าย (ไม่ปรับระดับทักษะ)' : 'ฝึกข้อสอบจริงปี 2568–2569 ก่อนสอบจริง' });
@@ -128,9 +156,9 @@ export function buildParentView(raw: AlevelReportData): ParentView {
   const stepNo = !tv.hasLevels ? 0 : !tv.roundB ? 1 : !set5Done ? 3 : 5;
   const base: Array<[string, string]> = [
     ['ชุดที่ 1–2 ประเมินทักษะตั้งต้น', 'สอบต่อกันโดยไม่มีการสอนคั่น'],
-    ['ติวตามลำดับการพัฒนา', 'เริ่มจากทักษะระดับพัฒนาเร่งด่วน'],
+    ['ทบทวนตรงจุด', 'เรียนเฉพาะเนื้อหาที่จำเป็นตามผลการประเมิน'],
     ['ชุดที่ 3–4 ประเมินกลางคอร์ส', 'ประเมินผลการพัฒนาและปรับระดับทักษะครั้งสุดท้าย'],
-    ['ติวต่อจนครบทุกบท', 'เน้นทักษะที่ยังไม่ผ่านเกณฑ์'],
+    ['ทบทวนรอบสอง', 'เริ่มจากข้อที่ใกล้ทำได้ครบ เหลืออีกเพียงบางขั้น'],
     ['ชุดที่ 5 ทดสอบปิดท้าย', 'วัดผลก่อนสอบจริง ไม่ปรับระดับทักษะ'],
     ['ข้อสอบจริงปี 2568–2569', 'ฝึกปิดท้ายก่อนสอบจริง'],
   ];
@@ -145,7 +173,7 @@ export function buildParentView(raw: AlevelReportData): ParentView {
     name: d.learner.name, issuedAt: issued.length ? issued[issued.length - 1] : null, waiting: !tv.hasLevels, roundB: tv.roundB, set5Done,
     stageTitle: !tv.hasLevels ? 'รอผลการสอบชุดที่ 1–2' : set5Done ? 'หลังสอบชุดที่ 5' : `หลังสอบชุดที่ ${range(roundSets)}`,
     scores, avg, recoverable: tv.recoverable, redCount: red, total: d.groups.length, counts: tv.counts, topics,
-    ranked: tv.ranked.map((c) => byCode.get(c.code)!), yellows: of('yellow'), greens: of('green'), whites: of('white'), roundSets, plan, timeline,
+    ranked: tv.ranked.map((c) => byCode.get(c.code)!), yellows: of('yellow'), greens: of('green'), whites: of('white'), roundSets, plan, timeline, steps, stepMode,
   };
 }
 

@@ -2,7 +2,7 @@
 //   ระดับรายการ์ดคิดที่ cards.ts (ตรงกับสูตรในชีต) — ไฟล์นี้แค่รวมผลและแยกรอบ ไม่คิดระดับเอง
 //   รอบ A = หลังชุด 1–2 (ตั้งระดับ) · รอบ B = หลังชุด 3–4 (ปรับครั้งสุดท้าย) · ชุด 5 = ทดสอบปิดท้าย ไม่ปรับระดับ
 //   ชุด 6 = สำรอง ไม่นับในระดับ และไม่แสดงในรายงานผู้ปกครอง
-import { computeCards, DEFAULT_RULES, type CardLevel, type CardResult, type CardRules, type ItemOutcome, type ItemSkillMap, type SkillGroup } from './cards';
+import { computeCards, DEFAULT_RULES, type CardLevel, type CardResult, type CardRules, type ItemOutcome, type ItemSkillMap, type SkillGroup, type StepOutcome } from './cards';
 
 /** ลำดับความเร่งด่วน (น้อย = เร่งด่วนกว่า) */
 export const URGENCY: Record<CardLevel, number> = { red: 0, orange: 1, yellow: 2, green: 3, white: 4 };
@@ -87,13 +87,13 @@ export interface LearnerHistory {
 
 const recov = (r: CardResult) => Object.values(r.groups).filter((g) => g.current === 'red').reduce((a, g) => a + (g.gain ?? 0), 0);
 
-export function learnerHistory(groups: SkillGroup[], items: ItemSkillMap[], outcomes: ItemOutcome[], rules: CardRules = DEFAULT_RULES): LearnerHistory {
+export function learnerHistory(groups: SkillGroup[], items: ItemSkillMap[], outcomes: ItemOutcome[], rules: CardRules = DEFAULT_RULES, steps: StepOutcome[] = []): LearnerHistory {
   const upTo = (maxSet: number) => outcomes.filter((o) => o.setNo <= maxSet);
-  const current = computeCards(groups, items, outcomes, rules);
+  const current = computeCards(groups, items, outcomes, rules, steps);
   const snap = (key: 'A' | 'B', label: string, sets: number[], maxSet: number): RoundSnapshot => {
     const done = sets.every((s) => current.haveSet[s]) && (key === 'A' || (current.haveSet[1] && current.haveSet[2]));
     if (!done) return { key, label, sets, done, cards: null, topics: null, recoverable: null };
-    const c = computeCards(groups, items, upTo(maxSet), rules);
+    const c = computeCards(groups, items, upTo(maxSet), rules, steps.filter((s) => s.setNo <= maxSet));
     return { key, label, sets, done, cards: c, topics: summarizeTopics(groups, c), recoverable: recov(c) };
   };
   const rounds = [snap('A', 'ประเมินตั้งต้น (ชุดที่ 1–2)', [1, 2], 2), snap('B', 'ประเมินกลางคอร์ส (ชุดที่ 3–4)', [3, 4], 4)];

@@ -1,11 +1,12 @@
-// หน้าครู (เฟส 3): การ์ดทักษะ 37 ใบ · 13 หัวข้อ · ลำดับการพัฒนา · ประวัติรอบตั้งต้น → กลางคอร์ส · ชุด 5 เทียบ
+// หน้าครู (เฟส 3): การ์ดทักษะทุกใบ + ปุ่มเปิดการ์ด · 13 หัวข้อ · ลำดับการพัฒนา · ประวัติรอบตั้งต้น → กลางคอร์ส · ชุด 5 เทียบ
 //   แสดงผลอย่างเดียว — ข้อมูลมาจาก buildTeacherView ซึ่งใช้ตัวคำนวณระดับเดียวกับชีต
 import { useMemo, useState } from 'react';
 import { CARD_EMOJI, CARD_LABEL, type CardLevel } from './cards';
 import { analyzeLearner } from './analyze';
 import { scoreText } from './scanFlow';
 import { buildTeacherView, LEVELS, MOVE_TEXT, type TeacherCardRow } from './teacherView';
-import type { AlevelReportData } from './types';
+import { CardButtons } from './cardLinks';
+import type { AlevelCardLink, AlevelReportData } from './types';
 
 const SET_ROLE: Record<number, string> = { 1: 'ประเมินตั้งต้น', 2: 'ประเมินตั้งต้น', 3: 'ประเมินกลางคอร์ส', 4: 'ประเมินกลางคอร์ส',
   5: 'ทดสอบปิดท้าย (ไม่ปรับระดับ)', 6: 'ชุดสำรอง (ไม่นับระดับ · ไม่แสดงผู้ปกครอง)' };
@@ -22,7 +23,7 @@ function Move({ c }: { c: TeacherCardRow }) {
   return <span className={`al-move ${c.move}`}>{arrow} {MOVE_TEXT[c.move]}</span>;
 }
 
-export function AlevelTeacherView({ data }: { data: AlevelReportData }) {
+export function AlevelTeacherView({ data, links }: { data: AlevelReportData; links?: Map<string, AlevelCardLink> }) {
   const an = useMemo(() => analyzeLearner(data), [data]);
   const v = useMemo(() => buildTeacherView(data, an), [data, an]);
   const [filter, setFilter] = useState<CardLevel | null>(null);
@@ -118,7 +119,7 @@ export function AlevelTeacherView({ data }: { data: AlevelReportData }) {
                     {v.ranked.map((c) => (
                       <tr key={c.code}>
                         <td><span className="al-rank">{c.rank}</span></td>
-                        <td><b>{c.code}</b> {c.name}<div className="muted">{c.strand}</div></td>
+                        <td><b>{c.code}</b> {c.name}<div className="muted">{c.strand}</div><CardButtons card={links?.get(c.code)} /></td>
                         <td><Level l={c.current} /></td>
                         <td className="num">{pct(c.m)}</td>
                         <td className="num">{c.weight}</td>
@@ -176,7 +177,7 @@ export function AlevelTeacherView({ data }: { data: AlevelReportData }) {
                   <tr className="al-strand"><th colSpan={11}>{st}</th></tr>
                   {rows.map((c) => (
                     <tr key={c.code} data-level={c.current ?? ''}>
-                      <td><b>{c.code}</b> {c.name}{c.pendingText && <div className="muted">{c.pendingText}</div>}</td>
+                      <td><b>{c.code}</b> {c.name}{c.pendingText && <div className="muted">{c.pendingText}</div>}<div><CardButtons card={links?.get(c.code)} /></div></td>
                       <td className="num">{c.weight}</td>
                       <td><Level l={c.a} short /></td><td><Level l={c.b} short /></td><td><Move c={c} /></td><td><Level l={c.current} /></td>
                       <td className="num">{pct(c.m12)}</td><td className="num">{pct(c.m34)}</td><td className="num">{pct(c.m5)}</td>

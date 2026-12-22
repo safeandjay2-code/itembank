@@ -78,3 +78,17 @@
 .st-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 @media (max-width: 640px) { .st-choices { flex: 1 1 100%; } }
+
+/* ปุ่มเปิดการ์ดทักษะ */
+.al-card-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.al-card-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--accent); font-size: .88rem; text-decoration: none; white-space: nowrap; }
+.al-card-btn:hover { border-color: var(--accent); }
+.al-card-list { list-style: none; margin: 0; padding: 0; }
+.al-card-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.al-card-list li:first-child { border-top: 0; }
+.al-card-list .al-card-btns { margin-top: 0; }
+.al-card-list .al-card-btn { min-height: 40px; }
+.al-card-code { display: inline-block; min-width: 3em; }
+.al-card-search { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; color: var(--muted); }
+.al-card-search input { padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; font-size: 1rem; }

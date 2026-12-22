@@ -2,7 +2,7 @@
 // ชุดสาธิตใช้ "เฉลยปลอม" และกลุ่มทักษะสมมติ — repo เป็นสาธารณะ ห้ามใส่เฉลย/ตัวลวงของชุดจริงที่นี่
 import { DEFAULT_RULES, type SkillGroup } from '../modules/alevel/cards';
 import type {
-  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelRoundState, AlevelSendState, AlevelStudentReport, AlevelResult, AlevelSetSummary, AlevelSubmitInput,
+  AlevelApi, AlevelCardLink, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelRoundState, AlevelSendState, AlevelStudentReport, AlevelResult, AlevelSetSummary, AlevelSubmitInput,
   AlevelSubmitResult, AlevelItemSteps, StepMark,
 } from '../modules/alevel/types';
 import { PARENT_TOKEN, REPORT_ROUNDS, roundMaxSet } from '../modules/alevel/types';
@@ -102,6 +102,17 @@ export class MemoryAlevel implements AlevelApi {
   async catalog(): Promise<AlevelCatalog> {
     this.need();
     return { rules: { ...DEFAULT_RULES }, groups: DEMO_GROUPS.map((g) => ({ ...g })), sets: this.sets.map((s) => this.summary(s)) };
+  }
+
+  /** ลิงก์สมมติ: P1 มีการ์ดปูพื้นด้วย · D1 ยังไม่มีการ์ด */
+  async cardList(): Promise<AlevelCardLink[]> {
+    this.need();
+    const url = (c: string, k: string) => `https://drive.google.com/file/d/demo-${c}-${k}/view`;
+    return DEMO_GROUPS.flatMap((g) => {
+      const card = (code: string, name: string): AlevelCardLink => ({ code, group: g.code, name, strand: g.strand,
+        studentUrl: code === 'D1' ? null : url(code, 'student'), keyUrl: code === 'D1' ? null : url(code, 'key') });
+      return [...(g.code === 'P1' ? [card('P1-0', 'ปูพื้นการนับ (สาธิต)')] : []), card(g.code, g.name)];
+    });
   }
 
   async learnerList(): Promise<AlevelLearner[]> {

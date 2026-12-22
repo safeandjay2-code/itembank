@@ -31,6 +31,7 @@ export function AlevelHomePage() {
         </div>
         <div className="actions wrap">
           <a className="btn icon-btn" href={href('/alevel/scan')} data-testid="alevel-go-scan"><Icon name="camera" /> สแกนกระดาษคำตอบ</a>
+          <a className="btn ghost icon-btn" href={href('/alevel/cards')} data-testid="alevel-go-cards"><Icon name="book" /> การ์ดทักษะ</a>
           <a className="btn ghost icon-btn" href={href('/alevel/sheets')}><Icon name="print" /> พิมพ์กระดาษคำตอบ</a>
         </div>
       </div>

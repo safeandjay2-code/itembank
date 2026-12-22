@@ -1,4 +1,4 @@
-// หน้าครูรายผู้เรียน A-Level (เฟส 3): ภาพรวม + การ์ดทักษะ 37 ใบ อยู่ที่ AlevelTeacherView · หน้านี้เพิ่มรายข้อและการลบผลสแกน
+// หน้าครูรายผู้เรียน A-Level (เฟส 3): ภาพรวม + การ์ดทักษะ อยู่ที่ AlevelTeacherView · หน้านี้เพิ่มรายข้อและการลบผลสแกน
 // เฟส 5: กล่องส่งรายงาน (นักเรียนเห็นก่อน → ครูยืนยันทุกรอบ → ผู้ปกครองเห็น)
 import { useCallback, useEffect, useState } from 'react';
 import { repo } from '../../data';
@@ -8,6 +8,7 @@ import { answerText } from './analyze';
 import { StepsBox } from './StepsBox';
 import { scoreText } from './scanFlow';
 import { AlevelTeacherView } from './AlevelTeacherView';
+import { useCardLinks } from './cardLinks';
 import { SendReportBox } from './sendFlow';
 import type { AlevelReportData } from './types';
 import '../onet/onet.css';
@@ -15,6 +16,7 @@ import './alevel.css';
 
 export function AlevelReportPage({ id }: { id: string }) {
   const [data, setData] = useState<AlevelReportData | null>(null);
+  const links = useCardLinks();
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => repo.alevel.report(id).then(setData, (e) => setError((e as Error).message)), [id]);
   useEffect(() => { load(); }, [load]);
@@ -34,7 +36,7 @@ export function AlevelReportPage({ id }: { id: string }) {
 
       <StepsBox data={data} />
 
-      <AlevelTeacherView data={data} />
+      <AlevelTeacherView data={data} links={links} />
 
       <SendReportBox api={repo.alevel} learnerId={id} learnerName={data.learner.name}
         urlFor={(p) => `${window.location.origin}${window.location.pathname}${href(p)}`} />

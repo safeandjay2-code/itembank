@@ -2,7 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_RULES, type CardRules } from '../modules/alevel/cards';
 import type {
-  AlevelApi, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelSendState, AlevelStudentReport, AlevelSetSummary, AlevelSubmitInput, AlevelSubmitResult, StepMark,
+  AlevelApi, AlevelCardLink, AlevelCatalog, AlevelItemError, AlevelLearner, AlevelParentLink, AlevelParentReport, AlevelReportData, AlevelSendState, AlevelStudentReport, AlevelSetSummary, AlevelSubmitInput, AlevelSubmitResult, StepMark,
 } from '../modules/alevel/types';
 import { PARENT_TOKEN } from '../modules/alevel/types';
 
@@ -32,6 +32,11 @@ export class SupabaseAlevel implements AlevelApi {
   async catalog(): Promise<AlevelCatalog> {
     const d = await this.rpc('alevel_catalog');
     return { rules: toRules(d.rules), groups: toGroups(d.groups), sets: (d.sets ?? []).map(toSet) };
+  }
+
+  async cardList(): Promise<AlevelCardLink[]> {
+    const rows = (await this.rpc<any[]>('alevel_card_list')) ?? [];
+    return rows.map((c) => ({ code: c.code, group: c.group, name: c.name, strand: c.strand, studentUrl: c.student_url ?? null, keyUrl: c.key_url ?? null }));
   }
 
   async learnerList(): Promise<AlevelLearner[]> {

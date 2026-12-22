@@ -54,6 +54,8 @@ test('ห้อง A-Level: ผู้เรียน → สแกนชุด 1
   await expect(page.getByTestId('alevel-scores')).toContainText('92/100');
   await expect(page.getByTestId('alevel-recoverable')).toBeVisible();
   await expect(page.getByTestId('alevel-cards')).toContainText('ผ่านเกณฑ์');
+  await expect(page.getByTestId('alevel-cards').getByRole('link', { name: /^การ์ดนักเรียน A1 / })).toHaveAttribute('href', 'https://drive.google.com/file/d/demo-A1-student/view');
+  if (process.env.SHOT) await page.getByTestId('alevel-cards').screenshot({ path: `${process.env.SHOT}/cards-report-${test.info().project.name}.png` });
   await page.getByTestId('alevel-items-S01').locator('summary').click();
   await expect(page.getByTestId('alevel-items-S01')).toContainText('(สาธิต)');
 });
@@ -63,7 +65,7 @@ test('ห้อง A-Level ไม่อยู่ในเมนูของบ�
   await expect(page.getByRole('link', { name: 'ชุดติว O-NET' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'ห้อง A-Level' })).toHaveCount(0);
   // เข้าทางลิงก์ตรงก็ไม่เห็นหน้า A-Level
-  for (const path of ['/alevel', '/alevel/scan', '/alevel/sheets', '/alevel/learners/x']) {
+  for (const path of ['/alevel', '/alevel/scan', '/alevel/cards', '/alevel/sheets', '/alevel/learners/x']) {
     await page.goto(`/#${path}`);
     await expect(page.getByRole('link', { name: 'ชุดติว O-NET' })).toBeVisible();
     await expect(page.getByText('A-Level')).toHaveCount(0);
@@ -106,8 +108,22 @@ test('ห้อง A-Level: วิเคราะห์รายขั้น →
   const url = await page.getByLabel('ลิงก์นักเรียน').inputValue();
   await page.evaluate((u) => { location.hash = u.slice(u.indexOf('#')); }, url);
   await expect(page.getByTestId('parent-steps-ok')).toHaveText('10');
+  await expect(page.locator('a[href*="drive.google.com"]')).toHaveCount(0); // นักเรียนไม่เห็นลิงก์การ์ด/เฉลย
   await page.getByRole('button', { name: /ดูเช็กลิสต์ ชุดที่ 1/ }).click();
   await expect(page.getByTestId('parent-steps')).toContainText('ยังไม่ได้คะแนน');
   await expect(page.getByText('เส้นทางทั้งคอร์ส')).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/report-${test.info().project.name}.png`, fullPage: true });
+});
+
+test('ห้อง A-Level: หน้ารวมการ์ดทักษะ', async ({ page }) => {
+  await loginAs(page, 'demo@itembank.local');
+  await page.goto('/#/alevel');
+  await page.getByTestId('alevel-go-cards').click();
+  const list = page.getByTestId('alevel-card-list');
+  await expect(list.getByRole('listitem')).toHaveCount(6);
+  await expect(list.getByRole('link', { name: /^เฉลยครู P1-0 / })).toHaveAttribute('target', '_blank');
+  await expect(list.getByRole('listitem').filter({ hasText: 'สถิติ' })).toContainText('ยังไม่มีการ์ด');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/cards-${test.info().project.name}.png`, fullPage: true });
+  await page.getByRole('searchbox').fill('ตรีโกณ');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
 });

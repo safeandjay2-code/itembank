@@ -118,10 +118,14 @@ export interface AlevelSendState {
   rounds: AlevelRoundState[];
 }
 
+/** ลิงก์การ์ดทักษะ (ไฟล์อยู่ใน Drive ของครู) — เฉพาะผู้ดูแล · การ์ดปูพื้นมีรหัสต่างจาก group เช่น A1-0 */
+export interface AlevelCardLink { code: string; group: string; name: string; strand: string; studentUrl: string | null; keyUrl: string | null }
+
 export const PARENT_TOKEN = /^[0-9a-f]{64}$/;
 
 export interface AlevelApi {
   catalog(): Promise<AlevelCatalog>;
+  cardList(): Promise<AlevelCardLink[]>;
   learnerList(): Promise<AlevelLearner[]>;
   /** id null = เพิ่มใหม่ · คืน id */
   learnerSave(id: string | null, name: string, seatNo: number | null, note: string | null): Promise<string>;

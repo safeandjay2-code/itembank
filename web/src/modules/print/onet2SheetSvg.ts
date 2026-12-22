@@ -164,7 +164,7 @@ export function onet2SheetSvg(t: OnetTemplate, s: OnetSheetInfo): string {
   // แถบวิชา + คำสั่ง + รหัสชุด
   P.push(rect(20, 106.2, 170, 6.6, { fill: FILL }), text(105, 111, '** กระดาษคำตอบ รหัสวิชา 64 คณิตศาสตร์ **', 4.6, { anchor: 'middle', bold: true }));
   P.push(text(20, 117.4, 'คำสั่ง :', 3.1, { bold: true, under: true }));
-  P.push(text(29.5, 117.4, 'ให้นักเรียนระบายรหัสชุดข้อสอบที่ปรากฏบนหน้าปกแบบทดสอบวิชาคณิตศาสตร์ ลงบนกระดาษคำตอบนี้ให้ถูกต้อง จึงจะได้คะแนน', 3.1));
+  P.push(text(29.5, 117.4, 'ให้นักเรียนระบายรหัสชุดข้อสอบที่ปรากฏบนหน้าปกแบบทดสอบวิชาคณิตศาสตร์ ลงบนกระดาษคำตอบนี้ให้ถูกต้อง จึงจะได้คะแนน', 2.95));
   const sc = t.set_code, cw = setCodeCellW(t);
   P.push(rect(sc.x, sc.y, sc.w, sc.h), rect(sc.x, sc.y, sc.w, sc.header_h, { fill: FILL }));
   P.push(text(sc.x + sc.w / 2, sc.y + 3.7, 'รหัสชุดข้อสอบวิชาคณิตศาสตร์', 3.4, { anchor: 'middle', bold: true }));

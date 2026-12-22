@@ -93,7 +93,7 @@ export class MemoryRepo implements Repo {
   /** บัญชีสาธิต: เจ้าของระบบ + ครูที่สมัครเองด้วย Gmail (บทบาท onet) */
   readonly demoUsers: DemoUser[] = [
     { id: 'demo', email: DEMO_EMAIL, displayName: 'ผู้ใช้สาธิต', schoolName: 'โรงเรียนบ้านปางไฮ', role: 'owner', createdAt: '2026-10-01T00:00:00Z' },
-    { id: 'onet-demo', email: ONET_DEMO_EMAIL, displayName: 'ครูสาธิต O-NET', schoolName: 'โรงเรียนสาธิต', role: 'onet', createdAt: '2026-11-20T00:00:00Z' },
+    { id: 'onet-demo', email: ONET_DEMO_EMAIL, displayName: 'คุณครู', schoolName: 'โรงเรียนสาธิต', role: 'onet', createdAt: '2026-11-20T00:00:00Z' },
   ];
   readonly onet = new MemoryOnet(this.demoUsers, () => this.demoUsers.find((u) => this.auth.signedIn && u.email === this.auth.email) ?? null);
   readonly alevel = new MemoryAlevel(() => {

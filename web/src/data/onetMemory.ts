@@ -5,7 +5,7 @@ import {
   type OnetResult, type OnetRoom, type OnetSetDetail, type OnetSubmitInput, type OnetSubmitResult,
 } from '../modules/onet/types';
 
-export const ONET_DEMO_EMAIL = 'onet@itembank.local';
+export const ONET_DEMO_EMAIL = 'teacher@example.com';
 
 export interface DemoUser { id: string; email: string; displayName: string; schoolName: string | null; role: 'owner' | 'onet'; createdAt: string }
 
@@ -23,19 +23,22 @@ const TOPIC = ['เศษส่วน', 'ทศนิยม', 'ร้อยล�
 function demoSet(setNo: number) {
   const key = onetDemoKey(setNo);
   return {
-    code: `S0${setNo}`, setNo, title: `ชุดสาธิต O-NET คณิต ป.6 ชุดที่ ${setNo}`, bubbleCode: `${setNo}00`, isFree: setNo <= 2, isTrial: setNo >= 4,
+    code: `S0${setNo}`, setNo, title: `ชุดที่ ${setNo}`, bubbleCode: `${setNo}00`, isFree: true, isTrial: setNo >= 4,
     items: key.map((answer, i) => ({
       itemNo: i + 1, kind: (i < 11 ? 'mcq4' : 'numeric3') as 'mcq4' | 'numeric3', answer, points: i < 11 ? 6.5 : 7.125,
       indicatorCode: IND[(i + setNo) % IND.length], topic: TOPIC[(i * 2 + setNo) % TOPIC.length], sourceIndicator: null,
       focus: i % 3 === 0 ? `ฝึก${TOPIC[(i * 2 + setNo) % TOPIC.length]}แบบหลายขั้น` : null,
-      solution: `วิธีคิดสาธิตข้อ ${i + 1}`, traps: i < 11 ? `ตัวลวงสาธิต: ลืมทำขั้นสุดท้าย` : 'ลืมระบาย 0 นำหน้า',
+      solution: `(ตัวอย่าง) วิธีคิดข้อ ${i + 1}`, traps: i < 11 ? '(ตัวอย่าง) ลืมทำขั้นสุดท้าย' : 'ลืมระบาย 0 นำหน้า',
     })),
   };
 }
 
-const SLIDES_DEMO = (n: number) => `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>สไลด์เฉลยสาธิต</title>
-<style>body{font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#0f172a;color:#fff}</style></head>
-<body><h1 id="t">สไลด์เฉลยสาธิต ชุดที่ ${n}</h1></body></html>`;
+const SLIDES_DEMO = (n: number) => `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>ตัวอย่างสไลด์เฉลย</title>
+<style>body{font-family:Sarabun,"Noto Sans Thai",sans-serif;margin:0;height:100vh;box-sizing:border-box;padding:0 40px 0 96px;color:#1d2b3a;
+background:linear-gradient(90deg,transparent 71px,#e58a8a 71px,#e58a8a 73px,transparent 73px),repeating-linear-gradient(#fdfbf4 0 55px,#c9dbe8 55px 56px);font-size:30px;line-height:56px}
+b.m{color:#0b63b6}b.a{color:#c2410c}</style></head>
+<body><div id="t"><b>ชุดที่ ${n} · ตัวอย่างหน้าสไลด์เฉลย</b></div><div>ร้อยละ 25 ของ 200 เท่ากับเท่าใด</div><div>วิธีทำ&nbsp; ร้อยละ 25 ของ 200</div>
+<div>&nbsp;&nbsp;=&nbsp; <b class="m">25 ÷ 100 × 200</b></div><div>&nbsp;&nbsp;=&nbsp; <b class="a">50</b></div></body></html>`;
 
 interface MemRoom { id: string; ownerId: string; name: string; status: 'open' | 'closed'; expiresAt: string; createdAt: string; closedAt: string | null }
 interface MemResult extends OnetResult { roomId: string }

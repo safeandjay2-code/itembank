@@ -194,12 +194,12 @@ test.describe('มือถือ', () => {
     await page.locator('.video-box').evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(250);
     await shot(page, 'm-camera', [page.locator('.video-box')]);
-    await page.waitForTimeout(4000); await shot(page, 'm-camera2', []);
     await expect(page.getByTestId('onet-last')).toContainText('เลขที่ 1 ', { timeout: 30_000 });
     await shot(page, 'm-scored', [page.getByTestId('onet-last')]);
 
     // เลขที่นั่งสอบผิด → ระบบถามครู
     await fill(page, room, [2, 3, 4, 5, 6, 7]);
+    await go(page, '/onet/rooms'); await expect(card).toContainText('7 แผ่น');
     await go(page, `/onet/rooms/${room}/scan?tab=upload`);
     const s8 = seatNumber(code, 8);
     await page.getByTestId('onet-upload-input').setInputFiles(onetPhotoFile(1, marksFor2(1, s8.slice(0, 7) + ((Number(s8[7]) + 1) % 10), answers(8)), { version: 2 }));

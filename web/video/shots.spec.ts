@@ -182,9 +182,9 @@ test.describe('มือถือ', () => {
     // ภาพกล้องจำลอง (สี)
     const roomHash = await page.evaluate(() => location.hash);
     const png = await paper(page, 2, marksFor2(1, seatNumber(code, 1), answers(1)));
-    const scene = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-9 -9 228 315"><rect x="-9" y="-9" width="228" height="315" fill="#7d5f47"/>`
-      + `<g transform="rotate(1.5 105 148)"><rect x="1.5" y="2" width="210" height="297" fill="#4d3828"/><image width="210" height="297" preserveAspectRatio="none" href="data:image/png;base64,${png.toString('base64')}"/></g></svg>`;
-    const im = new Resvg(scene, { fitTo: { mode: 'width', value: 1200 } }).render();
+    const scene = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-9 -9 228 315"><rect x="-9" y="-9" width="228" height="315" fill="#8a7461"/>`
+      + `<g transform="rotate(1.5 105 148)"><image width="210" height="297" preserveAspectRatio="none" href="data:image/png;base64,${png.toString('base64')}"/></g></svg>`;
+    const im = new Resvg(scene, { fitTo: { mode: 'width', value: 1000 } }).render();
     const p = { rgba: im.pixels, w: im.width, h: im.height };
     await go(page, roomHash.slice(1));
     await expect(start).toBeVisible();
@@ -194,7 +194,8 @@ test.describe('มือถือ', () => {
     await page.locator('.video-box').evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(250);
     await shot(page, 'm-camera', [page.locator('.video-box')]);
-    await expect(page.getByTestId('onet-last')).toContainText('เลขที่ 1 ', { timeout: 60_000 });
+    await page.waitForTimeout(4000); await shot(page, 'm-camera2', []);
+    await expect(page.getByTestId('onet-last')).toContainText('เลขที่ 1 ', { timeout: 30_000 });
     await shot(page, 'm-scored', [page.getByTestId('onet-last')]);
 
     // เลขที่นั่งสอบผิด → ระบบถามครู

@@ -1,0 +1,64 @@
+{
+  "id": "ON2",
+  "version": 2,
+  "name_th": "กระดาษคำตอบ O-NET A4 หน้าเดียว รุ่นที่ 2 (รายละเอียดตามกระดาษคำตอบ Pre O-NET 2569)",
+  "units": "mm",
+  "paper": { "size": "A4", "width": 210, "height": 297, "orientation": "portrait" },
+  "corner_marks": {
+    "size": 7,
+    "top_left": [[10, 10], [193, 10], [10, 280], [193, 280]],
+    "order": ["tl", "tr", "bl", "br"]
+  },
+  "qr": {
+    "x": 146, "y": 126, "size": 36, "ecc": "M",
+    "payload": "ON1:<set_code>:<template_version>",
+    "payload_note": "ข้อความรูปแบบเดียวกับรุ่น 1 ต่างที่เลขรุ่นท้าย (ON1:S01:2) — เว็บรุ่นเก่าที่ยังไม่รู้จักรุ่น 2 จึงแจ้งว่าไม่รู้จักรุ่น ไม่อ่านผิด"
+  },
+  "header": { "x": 20, "y": 11, "width": 170, "center_x": 105 },
+  "set_code": {
+    "x": 20, "y": 120, "w": 118, "h": 12.5, "header_h": 5,
+    "codes": [100, 200, 300, 400, 500, 600],
+    "bubble_dx": 5.2, "bubble_y": 128.8, "radius": 2.1,
+    "note": "ช่องที่ k (0–5) = รหัส codes[k] · ระบบเชื่อ QR เป็นหลัก ระบายไม่ตรง → เตือนเท่านั้น"
+  },
+  "digit_block": {
+    "h": 65.4, "header_h": 4.8, "label_y1": 7.8, "label_y2": 10.6,
+    "write_y": 11.8, "write_h": 5.4, "write_w": 7,
+    "first_bubble_dy": 20.5, "pitch_y": 4.7, "radius": 1.9,
+    "note": "ตอนที่ 2: หัว → ป้ายหลัก → ช่องเขียน → วง 0–9 เรียงลง"
+  },
+  "seat": {
+    "x": 148.4, "y": 11, "w": 41.6, "title": "เลขที่นั่งสอบ",
+    "col_dx": [2.6, 7.8, 13, 18.2, 23.4, 28.6, 33.8, 39],
+    "labels": [["", ""], ["", ""], ["", ""], ["", ""], ["", ""], ["", ""], ["", ""], ["", ""]],
+    "digit_block": {
+      "h": 57.6, "header_h": 5, "label_y1": 0, "label_y2": 0,
+      "write_y": 5, "write_h": 5, "write_w": 5.2,
+      "first_bubble_dy": 12.8, "pitch_y": 4.7, "radius": 1.9
+    },
+    "note": "8 หลัก = รหัสห้อง 5 + เลขที่ 2 + เลขตรวจ 1 (web/src/modules/onet/seatNumber.ts)"
+  },
+  "subject": { "x": 134, "w": 10.4, "title": "รหัส", "col_dx": [2.6, 7.8], "code": "64", "note": "พิมพ์ระบายไว้แล้ว ระบบไม่อ่าน" },
+  "proctor": {
+    "radius": 1.9,
+    "absent": { "x": 34, "y": 40.6, "label": "ข" },
+    "void": { "x": 34, "y": 60.6, "label": "ย" },
+    "note": "ระบายแล้วระบบหยุดถามครู ไม่บันทึกเอง"
+  },
+  "mcq": {
+    "first_item": 1, "last_item": 11, "choices": 4,
+    "box": { "x": 20, "y": 144.5, "w": 118, "h": 31, "header_h": 5 },
+    "columns": 3, "rows": 4,
+    "column_x": [20, 59, 98],
+    "number_dx": 8, "first_bubble_dx": 12.5, "bubble_pitch_x": 5.8,
+    "first_row_y": 153.2, "row_pitch_y": 6.2, "radius": 2.1,
+    "order": "column-major: ข้อ 1–4 คอลัมน์ 1, 5–8 คอลัมน์ 2, 9–11 คอลัมน์ 3"
+  },
+  "numeric": {
+    "items": [12, 13, 14, 15], "digits": 3,
+    "box": { "x": 20, "y": 205, "w": 148, "h": 73.5, "header_h": 5 },
+    "block_x": [24, 60, 96, 132], "block_y": 211.6, "block_w": 32,
+    "col_dx": [6, 16, 26], "labels": [["หลัก", "ร้อย"], ["หลัก", "สิบ"], ["หลัก", "หน่วย"]]
+  },
+  "credit": { "y": 285 }
+}

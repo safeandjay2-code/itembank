@@ -13,6 +13,8 @@ export interface OnetSheetInfo {
   setCode: string;
   /** ชื่อชุดที่แสดงบนหัวกระดาษ เช่น "ชุดติว O-NET คณิตศาสตร์ ป.6 · ชุดที่ 1" */
   subtitle: string;
+  /** ชื่อชุดแบบสั้น (ใช้กับ ON2) */
+  short?: string;
 }
 
 const r2 = (n: number) => Math.round(n * 1000) / 1000;

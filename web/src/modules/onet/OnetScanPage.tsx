@@ -123,8 +123,8 @@ export function OnetScanPage({ id, route }: { id: string; route: Route }) {
         <button aria-pressed={tab === 'upload'} onClick={() => setTab('upload')}>อัปโหลดภาพ/PDF</button>
         <button aria-pressed={tab === 'results'} onClick={() => setTab('results')}>ผลในห้อง ({count})</button>
       </div>
-      {tab === 'camera' && !closed && <Camera reader={reader} sets={sets} cfg={cfg} paused={!!ask} onAccept={(r) => accept(r, 'จากกล้อง')} />}
-      {tab === 'upload' && !closed && <Upload reader={reader} sets={sets} cfg={cfg} onAccept={accept} />}
+      {tab === 'camera' && !closed && <Camera roomId={id} reader={reader} sets={sets} cfg={cfg} paused={!!ask} onAccept={(r) => accept(r, 'จากกล้อง')} />}
+      {tab === 'upload' && !closed && <Upload roomId={id} reader={reader} sets={sets} cfg={cfg} onAccept={accept} />}
       {tab === 'results' && <Results roomId={id} closed={closed} onChange={refreshRoom} />}
     </>
   );
@@ -165,8 +165,8 @@ function AskCard({ p, more, onSeat, onReplace, onSkip }: {
 }
 
 // ---------------------------------------------------------------- กล้อง
-function Camera({ reader, sets, cfg, paused, onAccept }: {
-  reader: SheetReader; sets: OnetSetSummary[]; cfg: ScanConfig; paused: boolean; onAccept: (r: Read) => Promise<unknown>;
+function Camera({ roomId, reader, sets, cfg, paused, onAccept }: {
+  roomId: string; reader: SheetReader; sets: OnetSetSummary[]; cfg: ScanConfig; paused: boolean; onAccept: (r: Read) => Promise<unknown>;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -237,7 +237,7 @@ function Camera({ reader, sets, cfg, paused, onAccept }: {
       const { result } = await readOnet(reader, img, 'onet-camera', frame++);
       if (!runRef.current) break;
       overlay(result);
-      const p = processRead(result, setsRef.current, cfg);
+      const p = processRead(result, setsRef.current, cfg, roomId);
       if (p.kind === 'fail') { stab.push(null, performance.now()); setStatus(p.message); continue; }
       setStatus(`ชุดที่ ${p.setNo} · ${p.interp.seat.value ? `เลขที่ ${p.interp.seat.value}` : 'เลขที่ไม่ชัด'} — ถือนิ่ง ๆ`);
       const ok = stab.push(p, performance.now());
@@ -276,8 +276,8 @@ function Camera({ reader, sets, cfg, paused, onAccept }: {
 }
 
 // ---------------------------------------------------------------- อัปโหลด
-function Upload({ reader, sets, cfg, onAccept }: {
-  reader: SheetReader; sets: OnetSetSummary[]; cfg: ScanConfig; onAccept: (r: Read, label: string) => Promise<{ text: string; kind: Done['kind'] }>;
+function Upload({ roomId, reader, sets, cfg, onAccept }: {
+  roomId: string; reader: SheetReader; sets: OnetSetSummary[]; cfg: ScanConfig; onAccept: (r: Read, label: string) => Promise<{ text: string; kind: Done['kind'] }>;
 }) {
   const [rows, setRows] = useState<Array<{ label: string; text: string; kind: Done['kind'] }>>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -292,7 +292,7 @@ function Upload({ reader, sets, cfg, onAccept }: {
         for await (const pg of fileImages(f)) {
           setBusy(`กำลังอ่าน ${pg.label}`);
           const { result } = await readOnet(reader, pg.image, 'onet-upload');
-          const p = processRead(result, sets, cfg);
+          const p = processRead(result, sets, cfg, roomId);
           if (p.kind === 'fail') { push({ label: pg.label, text: p.message, kind: 'warn' }); continue; }
           push({ label: pg.label, ...(await onAccept(p, pg.label)) });
         }

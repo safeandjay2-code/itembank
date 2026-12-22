@@ -6,12 +6,14 @@
 // เกณฑ์ "ฝนแล้ว" ปรับตามความเข้มรอยฝนของแผ่นนั้นทั้งแผ่น (ทุกส่วนรวมกัน) แบบเดียวกับ grade.interpret
 // คำตอบส่งให้ RPC onet_submit เป็นข้อความ: "1"–"4" (ปรนัย) · "034" (ตัวเลข) · null = ไม่มีคำตอบ — ตรวจคะแนนบนเซิร์ฟเวอร์
 import { DEFAULT_SCAN, type ItemCall, type ScanConfig } from './grade';
-import { on1DigitBlock, setCodeNumber, type DigitBlockId, type OnetTemplate } from '../print/onetTemplate';
+import { formatSeatNumber, parseSeatNumber, seatNumber, SEAT_NUMBER_LEN } from '../onet/seatNumber';
+import { on1DigitBlock, PROCTOR_MARKS, setCodeNumber, type DigitBlockId, type OnetTemplate } from '../print/onetTemplate';
 
 export type OnetRemarkCode =
   | 'faint' | 'residue' | 'multi'                       // ปรนัย
   | 'digit_blank' | 'digit_multi' | 'digit_faint'        // ระบายตัวเลข (ระบุคอลัมน์)
   | 'seat_unreadable' | 'seat_confirm' | 'seat_zero'      // เลขที่
+  | 'seat_check' | 'seat_room' | 'seat_absent' | 'seat_void'   // ON2: เลขตรวจไม่ตรง · เลขของห้องอื่น · กรรมการระบายขาดสอบ/ยกเลิก
   | 'set_not_bubbled' | 'set_multi' | 'set_mismatch';    // รหัสชุด
 
 export interface OnetRemark {
@@ -84,8 +86,41 @@ function digitRows(t: OnetTemplate, d: Record<string, number>, id: DigitBlockId)
   return Array.from({ length: cols }, (_, col) => ({ values: DIGITS.map((n) => d[`${prefix}:c${col}:${n}`] ?? 0), labels: DIGITS }));
 }
 
-/** ตีความผลอ่านกระดาษ ON1 · setCode = รหัสชุดจาก QR (S01…) */
-export function interpretOnet(t: OnetTemplate, darkness: Record<string, number>, setCode: string, cfg: ScanConfig = DEFAULT_SCAN): OnetInterpretation {
+interface SeatOutcome { status: SeatStatus; value: number | null; suggested: number | null; remark: OnetRemark | null }
+
+const TYPE_SEAT = 'ครูต้องพิมพ์เลขที่ (หลักที่ 6–7 ของเลขที่นั่งสอบ)';
+
+/** เลขที่นั่งสอบ 8 หลัก (ON2) → เลขที่ในห้อง · ใช้ทันทีเฉพาะเมื่อครบ 8 หลัก เลขตรวจตรง และเป็นของห้องนี้ */
+function readSeatNumber(calls: RowCall[], expectedRoom: string | undefined): SeatOutcome {
+  const missing = (code: OnetRemarkCode, message: string, suggested: number | null = null): SeatOutcome =>
+    ({ status: 'missing', value: null, suggested, remark: { code, message } });
+  const unread = calls.flatMap((c, i) => (c.value === null ? [i] : []));
+  if (unread.length === calls.length && calls.every((c) => c.call === 'blank')) return missing('seat_unreadable', `ไม่ได้ระบายเลขที่นั่งสอบ — ${TYPE_SEAT}`);
+  if (unread.length) {
+    // เสนอค่าให้ครูดูเฉพาะเมื่อหลักที่อ่านได้ทั้งหมดตรงกับเลขที่เดียวในห้องนี้
+    let fits: number[] = [];
+    if (expectedRoom) fits = Array.from({ length: 99 }, (_, i) => i + 1)
+      .filter((n) => [...seatNumber(expectedRoom, n)].every((d, i) => calls[i].value === null || calls[i].value === Number(d)));
+    const why = unread.map((i) => `หลักที่ ${i + 1} ${calls[i].call === 'multi' ? 'ระบายเกิน 1 วง' : 'ไม่ได้ระบาย'}`).join(', ');
+    return missing('seat_unreadable', `อ่านเลขที่นั่งสอบไม่ครบ (${why}) — ${TYPE_SEAT}`, fits.length === 1 ? fits[0] : null);
+  }
+  const s = calls.map((c) => c.value).join('');
+  const p = parseSeatNumber(s)!;
+  if (!p.checkOk) return missing('seat_check', `เลขที่นั่งสอบ ${formatSeatNumber(s)} ไม่ถูกต้อง น่าจะระบายผิดบางหลัก — ${TYPE_SEAT}`);
+  if (expectedRoom && p.room !== expectedRoom)
+    return missing('seat_room', `เลขที่นั่งสอบ ${formatSeatNumber(s)} ไม่ใช่ของห้องนี้ (ห้องนี้ขึ้นต้นด้วย ${expectedRoom}) — ${TYPE_SEAT}`);
+  if (p.seat === 0) return missing('seat_zero', `ระบายเลขที่ 00 — ${TYPE_SEAT}`);
+  // รอยไม่ชัด: รหัสห้องเทียบกับของจริงแล้ว และเลขตรวจจับผิด 1 หลักได้ จึงต้องถามเมื่อ 3 หลักท้ายไม่ชัดตั้งแต่ 2 หลัก
+  const unclear = calls.filter((c, i) => (c.call === 'faint' || c.call === 'residue') && (!expectedRoom || i >= 5)).length;
+  if (unclear > (expectedRoom ? 1 : 0))
+    return { status: 'confirm', value: null, suggested: p.seat, remark: { code: 'seat_confirm', message: `เลขที่นั่งสอบระบายไม่ชัด อ่านได้ ${formatSeatNumber(s)} (เลขที่ ${p.seat}) — ครูต้องยืนยัน` } };
+  return { status: 'ok', value: p.seat, suggested: null, remark: null };
+}
+
+const PROCTOR_TH = { absent: 'ขาดสอบ', void: 'ยกเลิกกระดาษแผ่นนี้' };
+
+/** ตีความผลอ่านกระดาษ ON1/ON2 · setCode = รหัสชุดจาก QR (S01…) · expectedRoom = รหัสห้อง 5 หลักที่กำลังสแกน (ใช้กับ ON2 เท่านั้น) */
+export function interpretOnet(t: OnetTemplate, darkness: Record<string, number>, setCode: string, cfg: ScanConfig = DEFAULT_SCAN, expectedRoom?: string): OnetInterpretation {
   const mcqRows: Row[] = [];
   for (let n = t.mcq.first_item; n <= t.mcq.last_item; n++)
     mcqRows.push({ values: Array.from({ length: t.mcq.choices }, (_, c) => darkness[`q${n}:${c + 1}`] ?? 0), labels: [1, 2, 3, 4].slice(0, t.mcq.choices) });
@@ -142,7 +177,19 @@ export function interpretOnet(t: OnetTemplate, darkness: Record<string, number>,
   const seatNum = seatComplete ? digits[0]! * 10 + digits[1]! : null;
   let seatStatus: SeatStatus;
   let suggested: number | null = null;
-  if (!seatComplete) {
+  let value: number | null = null;
+  if (seatRows.length === SEAT_NUMBER_LEN) {
+    const o = readSeatNumber(seatCalls, expectedRoom);
+    ({ status: seatStatus, value, suggested } = o);
+    if (o.remark) remarks.push(o.remark);
+    // กรรมการระบายขาดสอบ/ยกเลิก → ไม่บันทึกเอง ให้ครูตัดสิน (ข้อความนี้ขึ้นก่อนเรื่องเลขที่)
+    for (const k of PROCTOR_MARKS) {
+      if ((darkness[`proctor:${k}`] ?? 0) - baseline < T) continue;
+      if (seatStatus === 'ok') { seatStatus = 'confirm'; suggested = value; value = null; }
+      remarks.unshift({ code: k === 'absent' ? 'seat_absent' : 'seat_void',
+        message: `กรรมการระบายช่อง "${PROCTOR_TH[k]}" — ถ้าถูกต้องให้กดข้ามแผ่นนี้ ถ้าระบายผิดให้ใส่เลขที่แล้วบันทึก` });
+    }
+  } else if (!seatComplete) {
     seatStatus = 'missing';
     // เดาให้ครูดู: ระบายเฉพาะหลักหน่วย (ลืมระบาย 0 หลักสิบ)
     if (seatCalls[0].call === 'blank' && digits[1] !== null && digits[1] !== 0) suggested = digits[1];
@@ -155,7 +202,7 @@ export function interpretOnet(t: OnetTemplate, darkness: Record<string, number>,
     seatStatus = 'confirm';
     suggested = seatNum;
     remarks.push({ code: 'seat_confirm', message: `เลขที่ระบายไม่ชัด อ่านได้ ${seatNum} — ครูต้องยืนยัน` });
-  } else seatStatus = 'ok';
+  } else { seatStatus = 'ok'; value = seatNum; }
 
   // รหัสชุด (เตือนอย่างเดียว)
   const sc = call(setRow);
@@ -168,7 +215,7 @@ export function interpretOnet(t: OnetTemplate, darkness: Record<string, number>,
 
   items.sort((a, b) => a.item - b.item);
   return {
-    seat: { value: seatStatus === 'ok' ? seatNum : null, status: seatStatus, suggested, digits, calls: seatCalls.map((c) => c.call) },
+    seat: { value, status: seatStatus, suggested, digits, calls: seatCalls.map((c) => c.call) },
     items,
     answers: items.map((i) => i.answer),
     ambiguous: items.filter((i) => i.ambiguous).map((i) => i.item),

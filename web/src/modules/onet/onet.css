@@ -60,3 +60,27 @@
 .report-box textarea { width: 100%; min-height: 64px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 .onet-credit { margin: 28px 0 8px; text-align: center; font-size: .8rem; color: var(--muted); opacity: .8; }
 .fb-done { opacity: .55; }
+
+/* เลขที่นั่งสอบ (กระดาษแบบใหม่ ON2) */
+.seat-count { font-size: 1.3rem; width: 5em; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.seat-print { background: #fff; color: #111; padding: 16px; max-width: 760px; margin: 12px auto 0; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+.seat-print h2 { text-align: center; margin: 0 0 6px; font-size: 1.15rem; }
+.seat-print p { margin: 0 0 8px; }
+.seat-print p span { margin-left: 24px; white-space: nowrap; }
+.seat-print table { width: 100%; border-collapse: collapse; }
+.seat-print th, .seat-print td { border: 1px solid #555; padding: 0 8px; height: 8.6mm; text-align: left; }
+.seat-print th:first-child, .seat-print td:first-child { width: 12mm; text-align: center; }
+.seat-print th:nth-child(2), .seat-print td:nth-child(2) { width: 46mm; text-align: center; white-space: nowrap; }
+.seat-print th:nth-child(4) { width: 48mm; }
+.seat-print tr { break-inside: avoid; }
+.seat-digits i { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; display: inline-block; width: 1.25em; text-align: center; }
+.seat-labels { display: grid; grid-template-columns: 1fr 1fr; }
+.seat-labels > div { border: 1px dashed #888; padding: 10px; text-align: center; break-inside: avoid; }
+.seat-labels small { display: block; font-size: .85rem; }
+.seat-labels .seat-digits { font-size: 1.7rem; }
+@page onetseats { size: A4 portrait; margin: 12mm; }
+@media print {
+  body:has(.seat-print) .topbar, body:has(.seat-print) .nav, body:has(.seat-print) .banner { display: none !important; }
+  body:has(.seat-print) main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .seat-print { page: onetseats; box-shadow: none; max-width: none; margin: 0; padding: 0; }
+}

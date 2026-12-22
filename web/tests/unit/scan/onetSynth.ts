@@ -1,13 +1,16 @@
 // สร้างภาพกระดาษคำตอบ O-NET (ON1) จำลองที่รู้คำตอบล่วงหน้า — ใช้คู่กับ photograph() ใน synth.ts
 import { Resvg } from '@resvg/resvg-js';
-import { onetSheetSvg } from '../../../src/modules/print/onetSheetSvg';
+import { onetSheetFor } from '../../../src/modules/print/onetSheets';
 import { getOnetTemplate, on1AllBubbles, setCodeNumber } from '../../../src/modules/print/onetTemplate';
 import { toGray, type Gray } from '../../../src/modules/scan/image';
 import { makeRng } from '../../../src/modules/assembly/rng';
 import type { MarkKind } from './synth';
 
 export const ON1 = getOnetTemplate(1);
-const BUBBLES = new Map(on1AllBubbles(ON1).map((b) => [b.key, b]));
+export const ON2 = getOnetTemplate(2);
+const BUBBLES: Record<number, Map<string, ReturnType<typeof on1AllBubbles>[number]>> = {
+  1: new Map(on1AllBubbles(ON1).map((b) => [b.key, b])), 2: new Map(on1AllBubbles(ON2).map((b) => [b.key, b])),
+};
 
 export interface OnetMark { key: string; kind: MarkKind }
 
@@ -15,8 +18,8 @@ const GRAY: Record<MarkKind, [number, number]> = {
   dark: [0.08, 0.2], normal: [0.22, 0.38], faint: [0.6, 0.68], residue: [0.7, 0.78], scribble: [0.25, 0.4],
 };
 
-function markSvg(m: OnetMark, rnd: () => number): string {
-  const b = BUBBLES.get(m.key);
+function markSvg(m: OnetMark, rnd: () => number, version: number): string {
+  const b = BUBBLES[version].get(m.key);
   if (!b) throw new Error(`ไม่มีวง ${m.key}`);
   const k = b.r / 2.3;
   const [lo, hi] = GRAY[m.kind];
@@ -33,10 +36,11 @@ function markSvg(m: OnetMark, rnd: () => number): string {
   return `<ellipse cx="${c.x + dx}" cy="${c.y + dy}" rx="${rx}" ry="${ry}" fill="${col}" transform="rotate(${Math.round(rnd() * 90)} ${c.x} ${c.y})"/>`;
 }
 
-export function renderOnetSheet(s: { setCode: string; marks: OnetMark[]; pxPerMm?: number; seed?: number }): Gray {
+export function renderOnetSheet(s: { setCode: string; marks: OnetMark[]; pxPerMm?: number; seed?: number; version?: number }): Gray {
+  const version = s.version ?? 1;
   const rnd = makeRng(s.seed ?? 1);
-  let svg = onetSheetSvg(ON1, { setCode: s.setCode, subtitle: `ชุดติว O-NET คณิตศาสตร์ ป.6 · ชุดที่ ${Number(s.setCode.slice(1))}` });
-  svg = svg.replace(/<\/svg>\s*$/, `${s.marks.map((m) => markSvg(m, rnd)).join('')}</svg>`);
+  let svg = onetSheetFor(version, s.setCode);
+  svg = svg.replace(/<\/svg>\s*$/, `${s.marks.map((m) => markSvg(m, rnd, version)).join('')}</svg>`);
   const px = Math.round(ON1.paper.width * (s.pxPerMm ?? 5));
   const img = new Resvg(svg, { fitTo: { mode: 'width', value: px }, background: 'white', font: { loadSystemFonts: true } }).render();
   return toGray(img.pixels, img.width, img.height);

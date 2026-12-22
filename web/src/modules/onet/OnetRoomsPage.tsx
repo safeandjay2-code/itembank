@@ -57,6 +57,7 @@ export function OnetRoomsPage() {
             <div className="actions wrap" style={{ marginTop: 0 }}>
               {r.status === 'open' && <a className="btn" href={href(`/onet/rooms/${r.id}/scan`)}><Icon name="camera" /> สแกน</a>}
               {r.status === 'open' && <a className="btn ghost icon-btn" href={href(`/onet/rooms/${r.id}/report`)}><Icon name="chart" /> รายงาน</a>}
+              {r.status === 'open' && <a className="btn ghost icon-btn" href={href(`/onet/rooms/${r.id}/seats`)}><Icon name="print" /> เลขที่นั่งสอบ</a>}
               <button className="btn ghost" onClick={() => { const n = prompt('ชื่อห้องใหม่', r.name); if (n && n.trim()) act(() => repo.onet.roomRename(r.id, n)); }}>เปลี่ยนชื่อ</button>
               {(r.status === 'closed' || r.sheets === 0) && (
                 <button className="btn ghost icon-btn" onClick={() => { if (confirm(`ลบห้อง "${r.name}"?`)) act(() => repo.onet.roomDelete(r.id)); }}><Icon name="trash" /> ลบ</button>

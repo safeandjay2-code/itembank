@@ -14,6 +14,8 @@ const SHEETS = new Map<string, SheetSpec>();
 export async function loadSheets(page: Page) {
   for (const code of ['S01', 'S02', 'S03']) {
     if (!SHEETS.has(code)) SHEETS.set(code, await page.evaluate((c) => (window as any).__itembankDemo.onetSheet(c), code));
+    // กระดาษแบบใหม่ (ON2) เก็บคนละชื่อ
+    if (!SHEETS.has(`2-${code}`)) SHEETS.set(`2-${code}`, await page.evaluate((c) => (window as any).__itembankDemo.onetSheet(c, 2), code));
   }
 }
 
@@ -42,8 +44,8 @@ export function marksFor(setNo: number, seat: [number | null, number], answers: 
 }
 
 /** ภาพถ่ายกระดาษ ON1 ที่ฝนแล้ว (เอียงเล็กน้อย บนโต๊ะเทา) → PNG + RGBA */
-export function onetPhoto(setNo: number, marks: string[], opts: { rotate?: number; widthPx?: number } = {}) {
-  const sh = SHEETS.get(`S0${setNo}`);
+export function onetPhoto(setNo: number, marks: string[], opts: { rotate?: number; widthPx?: number; version?: number } = {}) {
+  const sh = SHEETS.get(`${opts.version === 2 ? '2-' : ''}S0${setNo}`);
   if (!sh) throw new Error('เรียก loadSheets(page) ก่อน');
   const bub = new Map(sh.bubbles.map((b) => [b.key, b]));
   const pencil = marks.map((k) => {
@@ -59,8 +61,13 @@ export function onetPhoto(setNo: number, marks: string[], opts: { rotate?: numbe
   return { png: img.asPng(), rgba: img.pixels, w: img.width, h: img.height };
 }
 
+/** คีย์วงที่ฝนของกระดาษแบบใหม่ (ON2): เลขที่นั่งสอบ 8 หลัก */
+export function marksFor2(setNo: number, seat8: string, answers: string[]): string[] {
+  return [...marksFor(setNo, [null, 0], answers).filter((k) => !k.startsWith('seat:')), ...[...seat8].map((d, i) => `seat:c${i}:${d}`)];
+}
+
 let n = 0;
-export function onetPhotoFile(setNo: number, marks: string[], opts?: { rotate?: number; widthPx?: number }): string {
+export function onetPhotoFile(setNo: number, marks: string[], opts?: { rotate?: number; widthPx?: number; version?: number }): string {
   const f = join(TMP, `onet-${setNo}-${++n}.png`);
   writeFileSync(f, onetPhoto(setNo, marks, opts).png);
   return f;

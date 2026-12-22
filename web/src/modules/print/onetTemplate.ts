@@ -1,11 +1,25 @@
 // แบบกระดาษคำตอบ O-NET รุ่น ON1 (SPEC-ONET §5) — ตำแหน่งเป็นมิลลิเมตรจากมุมบนซ้ายของ A4 แนวตั้ง
 // แหล่งความจริงเดียว: data/answer_sheet_template_on1.json — ตัววาด (onetSheetSvg) และตัวอ่าน (เฟส 3) ใช้ฟังก์ชันชุดนี้
 // แยกจากแบบกระดาษระบบหลัก (template.ts / IB1 / IB2) ทั้งหมด ไม่กระทบของเดิม
+// รุ่น 2 (ON2) = กระดาษหน้าเดียวตามรายละเอียด Pre O-NET 2569: เลขที่นั่งสอบ 8 หลัก + วงกรรมการคุมสอบ (ครูเลือกเอง · รุ่น 1 ยังเป็นค่าเริ่มต้น)
 import on1 from '../../../../data/answer_sheet_template_on1.json';
+import on2 from '../../../../data/answer_sheet_template_on2.json';
 
-export type OnetTemplate = typeof on1;
-export const ONET_TEMPLATES: Record<number, OnetTemplate> = { 1: on1 };
+type On1 = typeof on1;
+export type DigitGeom = Omit<On1['digit_block'], 'note'>;
+export type ProctorMark = 'absent' | 'void';
+export type OnetTemplate = On1 & {
+  /** ขนาดบล็อกเลขที่ที่ต่างจากตอนที่ 2 (ON2) */
+  seat: { digit_block?: DigitGeom };
+  subject?: (typeof on2)['subject'];
+  proctor?: (typeof on2)['proctor'];
+};
+export type On2Template = typeof on2;
+export const ONET_TEMPLATES: Record<number, OnetTemplate> = { 1: on1, 2: on2 };
+/** แบบที่ใช้เมื่อครูไม่ได้เลือก */
 export const ONET_CURRENT_TEMPLATE = 1;
+export const ONET_NEW_TEMPLATE = 2;
+export const PROCTOR_MARKS: ProctorMark[] = ['absent', 'void'];
 
 export function getOnetTemplate(version: number): OnetTemplate {
   const t = ONET_TEMPLATES[version];
@@ -68,12 +82,15 @@ export function on1DigitBlock(t: OnetTemplate, id: DigitBlockId) {
   return { x: nm.block_x[i], y: nm.block_y, w: nm.block_w, colDx: nm.col_dx, labels: nm.labels, title: `ข้อ ${id}` };
 }
 
+/** ขนาดภายในบล็อกตัวเลข (ON2: เลขที่นั่งสอบใช้ขนาดของตัวเอง) */
+export const digitGeom = (t: OnetTemplate, id: DigitBlockId): DigitGeom => (id === 'seat' && t.seat.digit_block) || t.digit_block;
+
 /** วงตัวเลข d (0–9) ในคอลัมน์ col ของบล็อก (เลขที่: col 0 = หลักสิบ · ตอนที่ 2: col 0 = หลักร้อย) */
 export function on1DigitCenter(t: OnetTemplate, id: DigitBlockId, col: number, d: number): Pt {
   const b = on1DigitBlock(t, id);
   if (col < 0 || col >= b.colDx.length) throw new Error(`คอลัมน์ ${col} ไม่มีในบล็อก ${id}`);
   if (d < 0 || d > 9 || !Number.isInteger(d)) throw new Error(`ตัวเลข ${d} ต้องเป็น 0–9`);
-  const db = t.digit_block;
+  const db = digitGeom(t, id);
   return { x: b.x + b.colDx[col], y: b.y + db.first_bubble_dy + d * db.pitch_y };
 }
 
@@ -87,8 +104,9 @@ export function on1AllBubbles(t: OnetTemplate): { key: string; p: Pt; r: number 
   for (const id of blocks) {
     const cols = on1DigitBlock(t, id).colDx.length;
     for (let col = 0; col < cols; col++)
-      for (let d = 0; d <= 9; d++) out.push({ key: `${id === 'seat' ? 'seat' : `q${id}`}:c${col}:${d}`, p: on1DigitCenter(t, id, col, d), r: t.digit_block.radius });
+      for (let d = 0; d <= 9; d++) out.push({ key: `${id === 'seat' ? 'seat' : `q${id}`}:c${col}:${d}`, p: on1DigitCenter(t, id, col, d), r: digitGeom(t, id).radius });
   }
+  if (t.proctor) for (const k of PROCTOR_MARKS) out.push({ key: `proctor:${k}`, p: { x: t.proctor[k].x, y: t.proctor[k].y }, r: t.proctor.radius });
   return out;
 }
 
@@ -97,7 +115,7 @@ export interface OnetQrData { setCode: string; template: number }
 /** รหัสชุดติว: S01–S99 (ตัวอักษรใหญ่+ตัวเลข → QR โหมด alphanumeric) */
 const SET_CODE_RE = /^S\d{2}$/;
 
-/** ข้อความใน QR ของแบบ ON1: `ON1:S01:1` — ไม่มีเลขที่ ไม่มีเฉลย */
+/** ข้อความใน QR ของแบบ ON1: `ON1:S01:1` (แบบ ON2: `ON1:S01:2`) — ไม่มีเลขที่ ไม่มีเฉลย */
 export function onetQrPayload(d: OnetQrData): string {
   if (!SET_CODE_RE.test(d.setCode)) throw new Error(`รหัสชุด ${d.setCode} ต้องเป็นรูปแบบ S01`);
   if (!Number.isInteger(d.template) || d.template < 1) throw new Error('รุ่นแบบกระดาษไม่ถูกต้อง');

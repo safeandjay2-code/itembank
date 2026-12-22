@@ -2,9 +2,9 @@
 // ชุดที่ล็อก: เห็นหัวข้อของแต่ละข้อ แต่ไม่มีไฟล์/วิธีคิด/กับดัก (เซิร์ฟเวอร์ไม่ส่งมา)
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { repo } from '../../data';
-import { href } from '../../ui/router';
-import { onetSheetSvg } from '../print/onetSheetSvg';
-import { getOnetTemplate, ONET_CURRENT_TEMPLATE } from '../print/onetTemplate';
+import { href, navigate, type Route } from '../../ui/router';
+import { onetSheetFor } from '../print/onetSheets';
+import { ONET_CURRENT_TEMPLATE, ONET_NEW_TEMPLATE } from '../print/onetTemplate';
 import { download } from '../analysis/ReportPage';
 import { Icon } from './Icon';
 import { LockPanel, OnetCredit, SetTag, useOnetCatalog } from './OnetHomePage';
@@ -56,6 +56,7 @@ export function OnetSetPage({ code, email }: { code: string; email: string | nul
           <div className="onet-actions" data-testid="set-actions">
             <button className="btn" onClick={() => get('exam')} disabled={!!busy}><Icon name="download" />{busy === 'exam' ? 'กำลังโหลด…' : ONET_FILES.exam.label}</button>
             <a className="btn" href={href(`/onet/sets/${code}/sheet`)}><Icon name="print" />พิมพ์กระดาษคำตอบ</a>
+            <a className="btn ghost icon-btn" href={href(`/onet/sets/${code}/sheet`, { form: 'new' })}><Icon name="print" />กระดาษแบบใหม่ 2569</a>
             <a className="btn ghost icon-btn" href={href(`/onet/sets/${code}/slides`)}><Icon name="play" />เปิดสไลด์เฉลย</a>
             <button className="btn ghost icon-btn" onClick={() => get('key')} disabled={!!busy}><Icon name="download" />{busy === 'key' ? 'กำลังโหลด…' : ONET_FILES.key.label}</button>
             <a className="btn ghost icon-btn" href={href('/onet/rooms')}><Icon name="camera" />สแกน</a>
@@ -120,10 +121,12 @@ export const FONT_CSS = [[thai400, 400, 'U+0E01-0E5B, U+200C-200D, U+25CC'], [th
   .map(([src, w, range]) => `@font-face{font-family:'OnetSarabun';src:url(${src}) format('woff2');font-weight:${w};unicode-range:${range};}`)
   .join('') + `.sheet-print svg, .sheet-print svg text { font-family: 'OnetSarabun', sans-serif !important; }`;
 
-/** พิมพ์กระดาษคำตอบ ON1 จากในเบราว์เซอร์ (ไม่มีเฉลย — ทุกชุดพิมพ์ได้) */
-export function OnetSheetPage({ code }: { code: string }) {
+/** พิมพ์กระดาษคำตอบจากในเบราว์เซอร์ (ไม่มีเฉลย — ทุกชุดพิมพ์ได้) · ค่าเริ่มต้น = แบบเดิม ON1 · ?form=new = แบบใหม่ ON2 */
+export function OnetSheetPage({ code, route }: { code: string; route: Route }) {
+  const isNew = route.params.get('form') === 'new';
+  const pick = (form?: string) => navigate(`/onet/sets/${code}/sheet`, { form }, true);
   const no = Number(code.slice(1));
-  const svg = useMemo(() => onetSheetSvg(getOnetTemplate(ONET_CURRENT_TEMPLATE), { setCode: code, subtitle: `ชุดติว O-NET คณิตศาสตร์ ป.6 · ชุดที่ ${no}` }), [code, no]);
+  const svg = useMemo(() => onetSheetFor(isNew ? ONET_NEW_TEMPLATE : ONET_CURRENT_TEMPLATE, code), [code, isNew]);
   return (
     <>
       <style>{FONT_CSS}</style>
@@ -136,6 +139,11 @@ export function OnetSheetPage({ code }: { code: string }) {
           </div>
           <button className="btn" onClick={() => window.print()}><Icon name="print" /> พิมพ์</button>
         </div>
+        <div className="tabs" role="group" aria-label="แบบกระดาษคำตอบ">
+          <button aria-pressed={!isNew} onClick={() => pick()}>แบบเดิม</button>
+          <button aria-pressed={isNew} onClick={() => pick('new')}>แบบใหม่ 2569</button>
+        </div>
+        {isNew && <div className="onet-tip" data-testid="onet-new-tip"><Icon name="alert" /><span>แบบใหม่ให้นักเรียนระบาย<b>เลขที่นั่งสอบ 8 หลัก</b> — พิมพ์ใบเซ็นชื่อหรือป้ายติดโต๊ะก่อนสอบที่ <a href={href('/onet/rooms')}>ห้องของฉัน</a> › เลขที่นั่งสอบ</span></div>}
       </div>
       <div className="sheet-print" data-testid="onet-sheet" dangerouslySetInnerHTML={{ __html: svg }} />
     </>

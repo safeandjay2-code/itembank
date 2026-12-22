@@ -26,6 +26,7 @@ import { TermClosePage } from './modules/gradebook/TermClosePage';
 import { OnetHomePage } from './modules/onet/OnetHomePage';
 import { OnetSetPage, OnetSheetPage, OnetSlidesPage } from './modules/onet/OnetSetPage';
 import { OnetRoomsPage } from './modules/onet/OnetRoomsPage';
+import { OnetSeatsPage } from './modules/onet/OnetSeatsPage';
 import { OnetScanPage } from './modules/onet/OnetScanPage';
 import { OnetReportPage } from './modules/onet/OnetReportPage';
 import { OnetAdminPage } from './modules/onet/OnetAdminPage';
@@ -81,9 +82,10 @@ function onetPage(route: Route, profile: Profile | null, email: string | null, i
   if (path === '/onet/rooms') return <OnetRoomsPage />;
   if (path === '/onet/admin') return isBankAdmin ? <OnetAdminPage /> : <div className="card">หน้านี้สำหรับผู้ดูแลระบบเท่านั้น</div>;
   if ((m = /^\/onet\/sets\/([^/]+)\/slides$/.exec(path))) return <OnetSlidesPage key={m[1]} code={m[1]} />;
-  if ((m = /^\/onet\/sets\/([^/]+)\/sheet$/.exec(path))) return <OnetSheetPage key={m[1]} code={m[1]} />;
+  if ((m = /^\/onet\/sets\/([^/]+)\/sheet$/.exec(path))) return <OnetSheetPage key={m[1]} code={m[1]} route={route} />;
   if ((m = /^\/onet\/sets\/([^/]+)$/.exec(path))) return <OnetSetPage key={m[1]} code={m[1]} email={email} />;
   if ((m = /^\/onet\/rooms\/([^/]+)\/scan$/.exec(path))) return <OnetScanPage key={m[1]} id={m[1]} route={route} />;
+  if ((m = /^\/onet\/rooms\/([^/]+)\/seats$/.exec(path))) return <OnetSeatsPage key={m[1]} id={m[1]} route={route} />;
   if ((m = /^\/onet\/rooms\/([^/]+)\/report$/.exec(path))) return <OnetReportPage key={m[1]} id={m[1]} route={route} />;
   return null;
 }

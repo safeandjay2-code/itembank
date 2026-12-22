@@ -3121,14 +3121,6 @@
   },
   "hash": "#/onet/rooms/onet-room-1/scan"
  },
- "m-camera2": {
-  "boxes": [],
-  "vp": {
-   "width": 400,
-   "height": 820
-  },
-  "hash": "#/onet/rooms/onet-room-1/scan"
- },
  "m-scored": {
   "boxes": [
    {

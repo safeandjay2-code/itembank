@@ -11,6 +11,7 @@ import { loadSheets, loginAs, marksFor2, onetDemoKey, onetPhotoFile } from '../t
 const OUT = fileURLToPath(new URL('./out', import.meta.url));
 mkdirSync(OUT, { recursive: true });
 const VIDEO = join(tmpdir(), 'video-cam.y4m');
+test.use({ launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${VIDEO}`] } });
 const meta: Record<string, unknown> = {};
 const EMAIL = 'teacher@example.com';
 const CSS = '.banner{display:none!important} *{caret-color:transparent!important}';
@@ -159,8 +160,7 @@ test.describe('คอม', () => {
 });
 
 test.describe('มือถือ', () => {
-  test.use({ viewport: { width: 400, height: 820 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
-    launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${VIDEO}`] } });
+  test.use({ viewport: { width: 400, height: 820 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   test('หน้าจอมือถือ', async ({ page, context }) => {
     await context.grantPermissions(['camera']);
     await loginAs(page, EMAIL);
